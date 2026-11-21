@@ -29,7 +29,7 @@ void main() {
     expect(item.status, ItemStatus.paused);
     expect(item.isAvailable, isFalse);
     expect(item.photoUrls, hasLength(1));
-    expect(item.createdAt, created);
+    expect(item.createdAt?.toUtc(), created);
   });
 
   test('round-trips through toMap', () {

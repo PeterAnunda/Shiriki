@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shiriki's look: a deep forest green for trust, marigold for things given away free.
 class AppColors {
