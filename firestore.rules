@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function text(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    // Locations are stored as a 6-character geohash cell (about 1 km) and its centre, never an exact point
+    function approxLocation(d) {
+      return d.geohash is string && d.geohash.size() == 6
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180;
+    }
+
+    function stampedNow(d) {
+      return d.updatedAt == request.time;
+    }
+
+    // Profiles
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['displayName', 'areaName', 'geohash', 'lat', 'lng', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['displayName', 'areaName', 'geohash', 'lat', 'lng', 'createdAt', 'updatedAt'])
+        && text(d.displayName, 2, 40)
+        && text(d.areaName, 2, 60)
+        && approxLocation(d)
+        && stampedNow(d);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isUser(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isUser(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      // Account deletion goes through a server function so items and photos are removed too
+      allow delete: if false;
+    }
+
+    // Items
+
+    function validItem(d) {
+      return d.keys().hasOnly(['ownerId', 'ownerName', 'title', 'description', 'category', 'mode',
+                               'photoUrls', 'geohash', 'lat', 'lng', 'areaName', 'status',
+                               'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['ownerId', 'ownerName', 'title', 'description', 'category', 'mode',
+                            'photoUrls', 'geohash', 'lat', 'lng', 'areaName', 'status',
+                            'createdAt', 'updatedAt'])
+        && text(d.ownerName, 2, 40)
+        && text(d.title, 3, 60)
+        && text(d.description, 0, 500)
+        && d.category in ['tools', 'kitchen', 'books', 'baby', 'electronics', 'outdoor', 'events', 'sports', 'other']
+        && d.mode in ['lend', 'give']
+        && d.photoUrls is list && d.photoUrls.size() <= 4
+        && text(d.areaName, 2, 60)
+        && d.status in ['available', 'paused', 'given']
+        && approxLocation(d)
+        && stampedNow(d);
+    }
+
+    match /items/{itemId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'available'
+        && request.resource.data.createdAt == request.time
+        && validItem(request.resource.data);
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validItem(request.resource.data);
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

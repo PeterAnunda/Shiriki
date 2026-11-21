@@ -1,0 +1,75 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'features/auth/sign_in_screen.dart';
+import 'features/browse/browse_screen.dart';
+import 'features/home/home_shell.dart';
+import 'features/home/splash_screen.dart';
+import 'features/items/item_detail_screen.dart';
+import 'features/items/item_form_screen.dart';
+import 'features/items/my_items_screen.dart';
+import 'features/profile/profile_screen.dart';
+import 'features/profile/profile_setup_screen.dart';
+import 'providers.dart';
+
+/// Tells the router to re-check redirects when sign-in or profile state changes.
+class _RouterRefresh extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = _RouterRefresh();
+  ref.onDispose(refresh.dispose);
+  ref.listen(authStateProvider, (_, __) => refresh.ping());
+  ref.listen(myProfileProvider, (_, __) => refresh.ping());
+
+  return GoRouter(
+    initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authStateProvider);
+      final loc = state.matchedLocation;
+      const entry = {'/splash', '/sign-in', '/setup'};
+
+      if (auth.isLoading && !auth.hasValue) return '/splash';
+      final user = auth.value;
+      if (user == null) return loc == '/sign-in' ? null : '/sign-in';
+
+      final profile = ref.read(myProfileProvider);
+      if (profile.isLoading && !profile.hasValue) return '/splash';
+      if (profile.value == null) return loc == '/setup' ? null : '/setup';
+
+      return entry.contains(loc) ? '/' : null;
+    },
+    routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+      GoRoute(path: '/sign-in', builder: (_, __) => const SignInScreen()),
+      GoRoute(path: '/setup', builder: (_, __) => const ProfileSetupScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeShell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/', builder: (_, __) => const BrowseScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/mine', builder: (_, __) => const MyItemsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+          ]),
+        ],
+      ),
+      GoRoute(path: '/items/new', builder: (_, __) => const ItemFormScreen()),
+      GoRoute(
+        path: '/items/:id',
+        builder: (_, state) => ItemDetailScreen(itemId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/items/:id/edit',
+        builder: (_, state) => ItemFormScreen(itemId: state.pathParameters['id']),
+      ),
+      GoRoute(path: '/profile/edit', builder: (_, __) => const ProfileSetupScreen(editing: true)),
+    ],
+  );
+});
