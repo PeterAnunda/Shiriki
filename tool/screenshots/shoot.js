@@ -29,9 +29,15 @@ for (const [size, viewport] of Object.entries(sizes)) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const query = user ? `?as=${user}` : '';
-    await page.goto(`${base}/${query}#${route}`, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(4000);
-    await page.screenshot({ path: `${out}/${size}-${name}.png` });
+    try {
+      // Firestore keeps a connection open, so wait for load plus time to render rather than network idle
+      await page.goto(`${base}/${query}#${route}`, { waitUntil: 'load', timeout: 60000 });
+      await page.waitForSelector('flt-glass-pane, flutter-view', { state: 'attached', timeout: 30000 });
+      await page.waitForTimeout(6000);
+      await page.screenshot({ path: `${out}/${size}-${name}.png` });
+    } catch (e) {
+      errors.push(`screenshot failed: ${e.message.split('\n')[0]}`);
+    }
     if (errors.length) console.log(`${size}-${name}: ${errors.join(' | ')}`);
     await context.close();
   }
