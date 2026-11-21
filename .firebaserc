@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-shiriki"
+    "default": "shiriki-app-c28a7",
+    "emulator": "demo-shiriki"
   }
 }

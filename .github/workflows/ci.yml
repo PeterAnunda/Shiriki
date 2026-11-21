@@ -84,7 +84,7 @@ jobs:
                   msg = "\n".join(lines).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
                   print(f"::error title={f}::{msg}")
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: success()
         with:
           name: shiriki-builds
@@ -113,3 +113,49 @@ jobs:
           java-version: '21'
       - run: npm ci
       - run: npx firebase emulators:exec --project demo-shiriki --only firestore,storage "node --test --test-reporter=spec"
+
+  screens:
+    name: Screenshots
+    needs: app
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install tools
+        run: |
+          npm ci --prefix rules-tests
+          npm ci --prefix tool/screenshots
+          npx --prefix tool/screenshots playwright install --with-deps chromium
+      - name: Build web for the emulators
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=USE_EMULATOR=true --dart-define=SCREENSHOT_MODE=true
+      - name: Take screenshots
+        working-directory: tool/screenshots
+        run: |
+          (cd ../../build/web && python3 -m http.server 8000 >/dev/null 2>&1 &)
+          ../../rules-tests/node_modules/.bin/firebase emulators:exec --project demo-shiriki \
+            --only auth,firestore,storage "node seed.js && node shoot.js"
+      - name: Publish to the screenshots branch
+        working-directory: tool/screenshots/shots
+        run: |
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots

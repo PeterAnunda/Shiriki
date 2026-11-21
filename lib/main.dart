@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -13,10 +15,15 @@ import 'firebase_options.dart';
 const useEmulator = bool.fromEnvironment('USE_EMULATOR');
 const _emulatorHostOverride = String.fromEnvironment('EMULATOR_HOST');
 
+/// CI screenshots only: `?as=<uid>` in the URL signs in as that demo user on the emulator.
+/// Both flags are compile-time constants, so this code is removed from real builds.
+const _screenshotMode = bool.fromEnvironment('SCREENSHOT_MODE');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (useEmulator) await _connectEmulators();
+  if (useEmulator && _screenshotMode && kIsWeb) await _screenshotSignIn();
   runApp(const ProviderScope(child: ShirikiApp()));
 }
 
@@ -28,4 +35,21 @@ Future<void> _connectEmulators() async {
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
   await FirebaseStorage.instance.useStorageEmulator(host, 9199);
+}
+
+Future<void> _screenshotSignIn() async {
+  final uid = Uri.base.queryParameters['as'];
+  if (uid == null) return FirebaseAuth.instance.signOut();
+  // The Auth emulator accepts unsigned custom tokens
+  String part(Map<String, Object> m) => base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final token = '${part({'alg': 'none', 'typ': 'JWT'})}.${part({
+        'iss': 'firebase-auth-emulator@example.com',
+        'sub': 'firebase-auth-emulator@example.com',
+        'aud': 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+        'iat': now,
+        'exp': now + 3600,
+        'uid': uid,
+      })}.';
+  await FirebaseAuth.instance.signInWithCustomToken(token);
 }

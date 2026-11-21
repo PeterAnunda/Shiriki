@@ -1,0 +1,40 @@
+// Opens the web build (running against the emulators) and saves screenshots of each screen.
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const base = process.env.APP_URL ?? 'http://localhost:8000';
+const out = process.env.OUT_DIR ?? 'shots';
+mkdirSync(out, { recursive: true });
+
+// [file name, signed-in user (or none), route]
+const screens = [
+  ['01-sign-in', null, '/sign-in'],
+  ['02-setup', 'newcomer', '/setup'],
+  ['03-nearby', 'brian', '/'],
+  ['04-item', 'brian', '/items/projector'],
+  ['05-item-owner', 'amina', '/items/drill'],
+  ['06-my-items', 'amina', '/mine'],
+  ['07-post-item', 'amina', '/items/new'],
+  ['08-profile', 'amina', '/profile'],
+];
+
+const sizes = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
+
+const browser = await chromium.launch();
+for (const [size, viewport] of Object.entries(sizes)) {
+  for (const [name, user, route] of screens) {
+    // A fresh context per screen, so sign-in state never carries over
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const query = user ? `?as=${user}` : '';
+    await page.goto(`${base}/${query}#${route}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `${out}/${size}-${name}.png` });
+    if (errors.length) console.log(`${size}-${name}: ${errors.join(' | ')}`);
+    await context.close();
+  }
+}
+await browser.close();
+console.log('Screenshots saved to', out);

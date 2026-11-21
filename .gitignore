@@ -34,3 +34,5 @@ rules-tests/node_modules/
 # Secrets
 .env
 service-account*.json
+tool/screenshots/node_modules/
+tool/screenshots/shots/
