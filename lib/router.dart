@@ -32,15 +32,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       const entry = {'/splash', '/sign-in', '/setup'};
 
-      if (auth.isLoading && !auth.hasValue) return '/splash';
-      final user = auth.value;
-      if (user == null) return loc == '/sign-in' ? null : '/sign-in';
+      // Where the person was heading, kept across splash, sign-in and setup
+      final from = state.uri.queryParameters['from'] ?? (entry.contains(loc) ? '/' : state.uri.toString());
+      String? holdAt(String path) => loc == path ? null : Uri(path: path, queryParameters: {'from': from}).toString();
+
+      if (auth.isLoading && !auth.hasValue) return holdAt('/splash');
+      if (auth.value == null) return holdAt('/sign-in');
 
       final profile = ref.read(myProfileProvider);
-      if (profile.isLoading && !profile.hasValue) return '/splash';
-      if (profile.value == null) return loc == '/setup' ? null : '/setup';
+      if (profile.isLoading && !profile.hasValue) return holdAt('/splash');
+      if (profile.value == null) return holdAt('/setup');
 
-      return entry.contains(loc) ? '/' : null;
+      if (!entry.contains(loc)) return null;
+      return entry.contains(Uri.parse(from).path) ? '/' : from;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
