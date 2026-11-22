@@ -21,7 +21,9 @@ const _screenshotMode = bool.fromEnvironment('SCREENSHOT_MODE');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(
+    options: useEmulator ? DefaultFirebaseOptions.emulator : DefaultFirebaseOptions.currentPlatform,
+  );
   if (useEmulator) await _connectEmulators();
   if (useEmulator && _screenshotMode && kIsWeb) await _screenshotSignIn();
   runApp(const ProviderScope(child: ShirikiApp()));
