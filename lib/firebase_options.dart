@@ -32,10 +32,9 @@ class DefaultFirebaseOptions {
     measurementId: 'G-W5S4LFER73',
   );
 
-  // Placeholder until the Android app's App ID and API key are added
   static const android = FirebaseOptions(
-    apiKey: 'demo-api-key',
-    appId: '1:000000000000:android:0000000000000000000000',
+    apiKey: 'AIzaSyAfltLUt4UDrokqKuHrYwD8Q0Xb8iSxHAs',
+    appId: '1:297368053337:android:7032f7abb45974cdda3348',
     messagingSenderId: '297368053337',
     projectId: 'shiriki-app-c28a7',
     storageBucket: 'shiriki-app-c28a7.firebasestorage.app',
