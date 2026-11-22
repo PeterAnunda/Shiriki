@@ -30,22 +30,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # First run only: generate the Android and web folders and resolve packages, then commit them
-      - name: Bootstrap platforms
-        if: hashFiles('android/app/src/main/AndroidManifest.xml') == ''
+      # Resolve packages; on main, commit pubspec.lock if pubspec.yaml changed what it resolves to
+      - name: Resolve packages
         run: |
-          flutter create --platforms=android,web --project-name shiriki --org social.shiriki --no-pub .
-          bash tool/patch_platforms.sh
-          flutter pub add firebase_core firebase_auth cloud_firestore firebase_storage \
-            flutter_riverpod go_router image_picker geolocator intl
-          flutter pub add dev:flutter_lints
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Add Android and web platform files"
-          git push
-
-      - run: flutter pub get
+          flutter pub get
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && ! git diff --quiet pubspec.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -m "Update pubspec.lock" pubspec.lock
+            git push -q
+          fi
 
       - name: Analyze
         run: |
@@ -71,7 +65,20 @@ jobs:
         run: flutter build web --release 2>&1 | tee build-web.txt
 
       - name: Build Android APK
-        run: flutter build apk --release 2>&1 | tee build-apk.txt
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: shiriki-upload
+        run: |
+          # Sign with the upload key when its secrets exist (not on pull requests from forks)
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.p12"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.p12"
+            echo "::notice::Signing with the Shiriki upload key"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; the APK is signed with a temporary debug key"
+          fi
+          flutter build apk --release 2>&1 | tee build-apk.txt
 
       - name: Report build errors
         if: failure()
@@ -93,6 +100,32 @@ jobs:
             build/web
           retention-days: 14
 
+  deploy:
+    name: Deploy rules and indexes
+    needs: rules
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Deploy to shiriki-app-c28a7
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set; rules and indexes were not deployed"
+            exit 0
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm ci --prefix rules-tests
+          rules-tests/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes \
+            --project shiriki-app-c28a7 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+
   rules:
     name: Security rules
     runs-on: ubuntu-latest
@@ -112,7 +145,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm ci
-      - run: npx firebase emulators:exec --project demo-shiriki --only firestore,storage "node --test --test-reporter=spec"
+      - run: npx firebase emulators:exec --project demo-shiriki --only firestore "node --test --test-reporter=spec"
 
   screens:
     name: Screenshots
@@ -153,7 +186,7 @@ jobs:
         run: |
           (cd ../../build/web && python3 -m http.server 8000 >/dev/null 2>&1 &)
           ../../rules-tests/node_modules/.bin/firebase emulators:exec --project demo-shiriki \
-            --only auth,firestore,storage "node seed.js && node shoot.js"
+            --only auth,firestore "node seed.js && node shoot.js"
       - name: Publish to the screenshots branch
         working-directory: tool/screenshots/shots
         run: |

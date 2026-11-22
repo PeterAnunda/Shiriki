@@ -1,10 +1,9 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/validators.dart';
 import '../../data/auth_repository.dart';
+import '../../data/email_link_controller.dart';
 import '../../providers.dart';
 import '../../widgets/common.dart';
 
@@ -16,51 +15,43 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final _phoneForm = GlobalKey<FormState>();
-  final _codeForm = GlobalKey<FormState>();
-  final _phone = TextEditingController();
-  final _code = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
   String? _sentTo;
   bool _busy = false;
 
   @override
   void dispose() {
-    _phone.dispose();
-    _code.dispose();
+    _email.dispose();
     super.dispose();
   }
 
-  Future<void> _sendCode() async {
-    if (!_phoneForm.currentState!.validate()) return;
-    final number = Validators.normalizePhone(_phone.text)!;
-    setState(() => _busy = true);
-    await ref.read(authRepositoryProvider).sendCode(
-          number,
-          onCodeSent: () {
-            if (!mounted) return;
-            setState(() {
-              _busy = false;
-              _sentTo = number;
-            });
-          },
-          onError: (message) {
-            if (!mounted) return;
-            setState(() => _busy = false);
-            showMessage(context, message);
-          },
-        );
-  }
-
-  Future<void> _confirm() async {
-    if (!_codeForm.currentState!.validate()) return;
+  Future<void> _sendLink() async {
+    if (!_form.currentState!.validate()) return;
+    final email = _email.text.trim();
     setState(() => _busy = true);
     try {
-      await ref.read(authRepositoryProvider).confirmCode(_code.text.trim());
-      // The router moves on when the sign-in state changes
-    } on FirebaseAuthException catch (e) {
+      await ref.read(authRepositoryProvider).sendSignInLink(email);
+      if (mounted) setState(() => _sentTo = email);
+    } catch (e) {
       if (mounted) showMessage(context, describeAuthError(e));
-    } on AuthFlowException catch (e) {
-      if (mounted) showMessage(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Finishes a link opened on a device that didn't send it.
+  Future<void> _confirmEmail(String link) async {
+    if (!_form.currentState!.validate()) return;
+    await ref.read(emailLinkProvider.notifier).complete(email: _email.text.trim(), link: link);
+  }
+
+  Future<void> _google() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+    } catch (e) {
+      if (mounted) showMessage(context, describeAuthError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -69,6 +60,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final link = ref.watch(emailLinkProvider);
+
+    final Widget body;
+    if (link.completing) {
+      body = const _Status(icon: Icons.mark_email_read_outlined, title: 'Signing you in…', busy: true);
+    } else if (link.linkAwaitingEmail != null) {
+      body = _confirmStep(theme, link);
+    } else if (_sentTo != null) {
+      body = _sentStep();
+    } else {
+      body = _emailStep(theme);
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -86,7 +90,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   Text('Borrow what you need. Lend what you don\'t use. Give away what you\'re done with.',
                       style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 40),
-                  if (_sentTo == null) _phoneStep(theme) else _codeStep(theme),
+                  body,
                 ],
               ),
             ),
@@ -96,72 +100,130 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
-  Widget _phoneStep(ThemeData theme) => Form(
-        key: _phoneForm,
+  Widget _emailStep(ThemeData theme) => Form(
+        key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Sign in with your phone number', style: theme.textTheme.titleMedium),
+            Text('Sign in or create an account', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _phone,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              decoration: const InputDecoration(labelText: 'Phone number', hintText: '0712 345 678'),
-              validator: Validators.phone,
-              onFieldSubmitted: (_) => _sendCode(),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email address', hintText: 'amina@gmail.com'),
+              validator: Validators.email,
+              onFieldSubmitted: (_) => _sendLink(),
             ),
             const SizedBox(height: 8),
-            Text('We\'ll send you a 6-digit code by SMS.', style: theme.textTheme.bodySmall),
+            Text('We\'ll email you a link. Tap it to sign in, no password needed.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _busy ? null : _sendCode,
-              child: _busy ? const _Spinner() : const Text('Send code'),
+              onPressed: _busy ? null : _sendLink,
+              child: const Text('Email me a sign-in link'),
             ),
+            if (AuthRepository.googleAvailable) ...[
+              const SizedBox(height: 20),
+              Row(children: [
+                const Expanded(child: Divider()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('or', style: theme.textTheme.bodySmall),
+                ),
+                const Expanded(child: Divider()),
+              ]),
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: _busy ? null : _google,
+                child: const Text('Continue with Google'),
+              ),
+            ],
           ],
         ),
       );
 
-  Widget _codeStep(ThemeData theme) => Form(
-        key: _codeForm,
+  Widget _sentStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Status(
+            icon: Icons.mark_email_unread_outlined,
+            title: 'Check your email',
+            message: 'We sent a sign-in link to $_sentTo. Open it on this device to continue.\n\n'
+                'Can\'t find it? Look in your spam or promotions folder.',
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton(
+            onPressed: _busy ? null : _sendLink,
+            child: const Text('Send the link again'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy ? null : () => setState(() => _sentTo = null),
+            child: const Text('Use a different email'),
+          ),
+        ],
+      );
+
+  Widget _confirmStep(ThemeData theme, EmailLinkState state) => Form(
+        key: _form,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Enter the code sent to $_sentTo', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
+            Text('Confirm your email', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text('This sign-in link was opened on a different device or browser. Enter the email it was sent to.',
+                style: theme.textTheme.bodyMedium),
+            if (state.error != null) ...[
+              const SizedBox(height: 12),
+              Text(state.error!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            const SizedBox(height: 16),
             TextFormField(
-              controller: _code,
-              keyboardType: TextInputType.number,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              decoration: const InputDecoration(labelText: '6-digit code'),
-              validator: Validators.smsCode,
-              onFieldSubmitted: (_) => _confirm(),
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email address'),
+              validator: Validators.email,
+              onFieldSubmitted: (_) => _confirmEmail(state.linkAwaitingEmail!),
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _busy ? null : _confirm,
-              child: _busy ? const _Spinner() : const Text('Sign in'),
+              onPressed: () => _confirmEmail(state.linkAwaitingEmail!),
+              child: const Text('Sign in'),
             ),
-            const SizedBox(height: 8),
             TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
-                        _sentTo = null;
-                        _code.clear();
-                      }),
-              child: const Text('Use a different number or resend'),
+              onPressed: () => ref.read(emailLinkProvider.notifier).clear(),
+              child: const Text('Start again'),
             ),
           ],
         ),
       );
 }
 
-class _Spinner extends StatelessWidget {
-  const _Spinner();
+class _Status extends StatelessWidget {
+  const _Status({required this.icon, required this.title, this.message, this.busy = false});
+  final IconData icon;
+  final String title;
+  final String? message;
+  final bool busy;
 
   @override
-  Widget build(BuildContext context) =>
-      const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5));
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 40, color: theme.colorScheme.primary),
+        const SizedBox(height: 12),
+        Text(title, style: theme.textTheme.titleLarge),
+        if (message != null) ...[
+          const SizedBox(height: 8),
+          Text(message!, style: theme.textTheme.bodyMedium),
+        ],
+        if (busy) ...[const SizedBox(height: 16), const LinearProgressIndicator()],
+      ],
+    );
+  }
 }

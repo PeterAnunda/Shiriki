@@ -1,14 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'data/email_link_controller.dart';
 import 'firebase_options.dart';
 
 /// Run with `--dart-define=USE_EMULATOR=true` to use the local Firebase emulators.
@@ -26,7 +27,10 @@ Future<void> main() async {
   );
   if (useEmulator) await _connectEmulators();
   if (useEmulator && _screenshotMode && kIsWeb) await _screenshotSignIn();
-  runApp(const ProviderScope(child: ShirikiApp()));
+  final container = ProviderContainer();
+  // Not awaited: the sign-in screen shows progress while a link is being completed
+  unawaited(container.read(emailLinkProvider.notifier).start());
+  runApp(UncontrolledProviderScope(container: container, child: const ShirikiApp()));
 }
 
 Future<void> _connectEmulators() async {
@@ -36,7 +40,6 @@ Future<void> _connectEmulators() async {
       : (!kIsWeb && defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost');
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
-  await FirebaseStorage.instance.useStorageEmulator(host, 9199);
 }
 
 Future<void> _screenshotSignIn() async {

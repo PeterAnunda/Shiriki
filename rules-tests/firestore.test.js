@@ -117,9 +117,23 @@ describe('items', () => {
     await assertFails(setDoc(doc(db('amina'), 'items', 'i1'), item('amina', { category: 'cars' })));
   });
 
-  test('at most four photos', async () => {
-    const urls = ['a', 'b', 'c', 'd', 'e'];
+  const photo = (n) => `https://res.cloudinary.com/emik9dsy/image/upload/v1/shiriki/items/${n}.jpg`;
+
+  test('up to four Cloudinary photos are accepted', async () => {
+    const urls = [photo(1), photo(2), photo(3), photo(4)];
+    await assertSucceeds(setDoc(doc(db('amina'), 'items', 'i1'), item('amina', { photoUrls: urls })));
+  });
+
+  test('a fifth photo is refused', async () => {
+    const urls = [photo(1), photo(2), photo(3), photo(4), photo(5)];
     await assertFails(setDoc(doc(db('amina'), 'items', 'i1'), item('amina', { photoUrls: urls })));
+  });
+
+  test('photos from anywhere else are refused', async () => {
+    const urls = [photo(1), 'https://evil.example.com/track.gif'];
+    await assertFails(setDoc(doc(db('amina'), 'items', 'i1'), item('amina', { photoUrls: urls })));
+    await assertFails(setDoc(doc(db('amina'), 'items', 'i2'),
+      item('amina', { photoUrls: ['https://res.cloudinary.com/someone-else/image/upload/a.jpg'] })));
   });
 
   test('signed-in users can read items, visitors cannot', async () => {

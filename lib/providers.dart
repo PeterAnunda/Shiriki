@@ -1,11 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/auth_repository.dart';
 import 'data/item_repository.dart';
 import 'data/location_service.dart';
+import 'data/photo_uploader.dart';
 import 'data/profile_repository.dart';
 import 'models/item.dart';
 import 'models/profile.dart';
@@ -15,8 +15,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository(
 final profileRepositoryProvider =
     Provider<ProfileRepository>((ref) => ProfileRepository(FirebaseFirestore.instance));
 
+final photoUploaderProvider = Provider<PhotoUploader>((ref) => PhotoUploader());
+
 final itemRepositoryProvider = Provider<ItemRepository>(
-    (ref) => ItemRepository(FirebaseFirestore.instance, FirebaseStorage.instance));
+    (ref) => ItemRepository(FirebaseFirestore.instance, ref.watch(photoUploaderProvider)));
 
 final locationServiceProvider = Provider<LocationService>((ref) => LocationService());
 

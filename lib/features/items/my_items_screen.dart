@@ -50,6 +50,7 @@ class MyItemsScreen extends ConsumerWidget {
                         url: item.photoUrls.isEmpty ? null : item.photoUrls.first,
                         category: item.category,
                         iconSize: 24,
+                        width: 160,
                       ),
                     ),
                   ),

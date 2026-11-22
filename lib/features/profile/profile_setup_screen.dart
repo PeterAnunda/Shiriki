@@ -132,7 +132,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!widget.editing) ...[
-                      Text('Neighbours will see your first name and area, never your phone number.',
+                      Text('Neighbours will see your first name and area, never your email.',
                           style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 24),
                     ],

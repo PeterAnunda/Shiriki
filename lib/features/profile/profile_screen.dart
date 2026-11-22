@@ -12,7 +12,7 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final profile = ref.watch(myProfileProvider).value;
-    final phone = ref.watch(authStateProvider).value?.phoneNumber;
+    final email = ref.watch(authStateProvider).value?.email;
     final itemCount = ref.watch(myItemsProvider).value?.length ?? 0;
     if (profile == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
@@ -69,12 +69,12 @@ class ProfileScreen extends ConsumerWidget {
                   title: const Text('Edit name, area and location'),
                   onTap: () => context.push('/profile/edit'),
                 ),
-                if (phone != null) ...[
+                if (email != null) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.phone_outlined),
-                    title: const Text('Phone number'),
-                    subtitle: Text('$phone (only you can see this)'),
+                    leading: const Icon(Icons.email_outlined),
+                    title: const Text('Email'),
+                    subtitle: Text('$email (only you can see this)'),
                   ),
                 ],
               ],

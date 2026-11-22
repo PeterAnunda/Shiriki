@@ -1,19 +1,10 @@
-import 'dart:typed_data';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 
 import '../core/geo.dart';
 import '../models/category.dart';
 import '../models/item.dart';
 import '../models/profile.dart';
-
-/// A photo picked on the device and not uploaded yet.
-class PickedPhoto {
-  const PickedPhoto(this.bytes, this.contentType);
-  final Uint8List bytes;
-  final String contentType;
-}
+import 'photo_uploader.dart';
 
 class ItemDraft {
   const ItemDraft({
@@ -29,10 +20,10 @@ class ItemDraft {
 }
 
 class ItemRepository {
-  ItemRepository(this._db, this._storage);
+  ItemRepository(this._db, this._photos);
 
   final FirebaseFirestore _db;
-  final FirebaseStorage _storage;
+  final PhotoUploader _photos;
 
   CollectionReference<Map<String, dynamic>> get _items => _db.collection('items');
 
@@ -90,7 +81,7 @@ class ItemRepository {
     required List<PickedPhoto> photos,
   }) async {
     final ref = _items.doc();
-    final urls = await _upload(owner.uid, ref.id, photos);
+    final urls = await _upload(photos);
     final item = Item(
       id: ref.id,
       ownerId: owner.uid,
@@ -106,16 +97,11 @@ class ItemRepository {
       areaName: owner.areaName,
       status: ItemStatus.available,
     );
-    try {
-      await ref.set({
-        ...item.toMap(),
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (_) {
-      await _deleteUrls(urls);
-      rethrow;
-    }
+    await ref.set({
+      ...item.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
     return ref.id;
   }
 
@@ -126,7 +112,7 @@ class ItemRepository {
     required List<String> keptUrls,
     required List<PickedPhoto> newPhotos,
   }) async {
-    final added = await _upload(item.ownerId, item.id, newPhotos);
+    final added = await _upload(newPhotos);
     final updated = item.copyWith(
       title: draft.title.trim(),
       description: draft.description.trim(),
@@ -134,50 +120,21 @@ class ItemRepository {
       mode: draft.mode,
       photoUrls: [...keptUrls, ...added],
     );
-    try {
-      await _items.doc(item.id).update({...updated.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
-    } catch (_) {
-      await _deleteUrls(added);
-      rethrow;
-    }
-    await _deleteUrls(item.photoUrls.where((u) => !keptUrls.contains(u)));
+    await _items.doc(item.id).update({...updated.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   Future<void> setStatus(Item item, ItemStatus status) => _items
       .doc(item.id)
       .update({'status': status.name, 'updatedAt': FieldValue.serverTimestamp()});
 
-  Future<void> delete(Item item) async {
-    await _items.doc(item.id).delete();
-    await _deleteUrls(item.photoUrls);
-  }
+  // Photos stay on Cloudinary: deleting them needs a signed request, which the app can't make
+  Future<void> delete(Item item) => _items.doc(item.id).delete();
 
-  Future<List<String>> _upload(String uid, String itemId, List<PickedPhoto> photos) async {
+  Future<List<String>> _upload(List<PickedPhoto> photos) async {
     final urls = <String>[];
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    try {
-      for (var i = 0; i < photos.length; i++) {
-        final p = photos[i];
-        final ext = p.contentType.endsWith('png') ? 'png' : (p.contentType.endsWith('webp') ? 'webp' : 'jpg');
-        final ref = _storage.ref('items/$uid/$itemId/${stamp}_$i.$ext');
-        await ref.putData(p.bytes, SettableMetadata(contentType: p.contentType));
-        urls.add(await ref.getDownloadURL());
-      }
-    } catch (_) {
-      await _deleteUrls(urls);
-      rethrow;
+    for (final p in photos) {
+      urls.add(await _photos.upload(p));
     }
     return urls;
-  }
-
-  // Best effort: a photo that fails to delete is not worth failing the user's action over
-  Future<void> _deleteUrls(Iterable<String> urls) async {
-    for (final url in urls) {
-      try {
-        await _storage.refFromURL(url).delete();
-      } catch (_) {
-        // Leave it; storage clean-up can run later
-      }
-    }
   }
 }

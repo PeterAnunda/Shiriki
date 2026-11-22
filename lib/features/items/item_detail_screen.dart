@@ -211,7 +211,7 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
           PageView.builder(
             itemCount: item.photoUrls.length,
             onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, i) => ItemPhoto(url: item.photoUrls[i], category: item.category, iconSize: 72),
+            itemBuilder: (_, i) => ItemPhoto(url: item.photoUrls[i], category: item.category, iconSize: 72, width: 1200),
           ),
           if (item.photoUrls.length > 1)
             Positioned(

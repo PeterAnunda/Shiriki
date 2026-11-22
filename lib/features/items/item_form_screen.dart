@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/validators.dart';
 import '../../data/item_repository.dart';
+import '../../data/photo_uploader.dart';
 import '../../models/category.dart';
 import '../../models/item.dart';
 import '../../providers.dart';
@@ -195,7 +196,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Neighbours see your first name and area. Your phone number stays private.',
+                'Neighbours see your first name and area. Your email stays private.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 24),

@@ -22,6 +22,20 @@ service cloud.firestore {
         && d.lng is number && d.lng >= -180 && d.lng <= 180;
     }
 
+    // Photos must be on Shiriki's Cloudinary account (at most four)
+    function photo(u) {
+      return u is string && u.size() < 300
+        && u.matches('https://res[.]cloudinary[.]com/emik9dsy/image/upload/.+');
+    }
+
+    function photos(l) {
+      return l is list && l.size() <= 4
+        && (l.size() < 1 || photo(l[0]))
+        && (l.size() < 2 || photo(l[1]))
+        && (l.size() < 3 || photo(l[2]))
+        && (l.size() < 4 || photo(l[3]));
+    }
+
     function stampedNow(d) {
       return d.updatedAt == request.time;
     }
@@ -45,7 +59,7 @@ service cloud.firestore {
       allow update: if isUser(uid)
         && validProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
-      // Account deletion goes through a server function so items and photos are removed too
+      // Removing an account and its items is handled separately, not from the app
       allow delete: if false;
     }
 
@@ -63,7 +77,7 @@ service cloud.firestore {
         && text(d.description, 0, 500)
         && d.category in ['tools', 'kitchen', 'books', 'baby', 'electronics', 'outdoor', 'events', 'sports', 'other']
         && d.mode in ['lend', 'give']
-        && d.photoUrls is list && d.photoUrls.size() <= 4
+        && photos(d.photoUrls)
         && text(d.areaName, 2, 60)
         && d.status in ['available', 'paused', 'given']
         && approxLocation(d)

@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/photo_uploader.dart';
 import '../models/category.dart';
 import '../theme.dart';
 
 /// A photo from a URL, or the category icon when there's no photo or it fails to load.
 class ItemPhoto extends StatelessWidget {
-  const ItemPhoto({super.key, required this.url, required this.category, this.iconSize = 40});
+  const ItemPhoto({super.key, required this.url, required this.category, this.iconSize = 40, this.width = 600});
 
   final String? url;
   final ItemCategory category;
   final double iconSize;
+
+  /// Pixel width requested from the image service, so phones don't download full-size photos.
+  final int width;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +25,7 @@ class ItemPhoto extends StatelessWidget {
     final u = url;
     if (u == null) return placeholder;
     return Image.network(
-      u,
+      photoAtWidth(u, width),
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => placeholder,
       loadingBuilder: (context, child, progress) => progress == null ? child : placeholder,
@@ -119,6 +123,7 @@ void showMessage(BuildContext context, String message) {
 
 /// A short, readable message for errors shown to people.
 String friendlyError(Object error) {
+  if (error is PhotoUploadException) return error.message;
   final text = error.toString();
   if (text.contains('permission-denied')) return 'You don\'t have permission to do that.';
   if (text.contains('unavailable') || text.contains('network')) {

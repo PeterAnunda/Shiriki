@@ -4,9 +4,9 @@ Lend, borrow and give things with your neighbours. Android and web, built with F
 
 ## How it works
 
-- **Sign in** with a phone number (SMS code).
+- **Sign in** with a link sent by email (no password), or with Google.
 - **Set your area.** Shiriki stores an approximate location only: a geohash cell about 1 km across, never an exact point.
-- **Post items** to lend or give away, with up to four photos.
+- **Post items** to lend or give away, with up to four photos (stored on Cloudinary).
 - **Browse nearby** within 2, 5, 10 or 25 km, filtered by category or search.
 
 ### Finding items near you
@@ -23,7 +23,8 @@ lib/
   features/    screens: auth, profile, browse, items, home shell
   providers.dart, router.dart, theme.dart
 test/          unit and widget tests
-rules-tests/   Firestore and Storage security-rule tests (run against the emulator)
+rules-tests/   Firestore security-rule tests (run against the emulator)
+tool/          screenshot tooling used by CI
 ```
 
 ## Running locally
@@ -32,22 +33,29 @@ Needs Flutter (stable), Node 22 and Java 21.
 
 ```bash
 flutter pub get
-cd rules-tests && npm ci && cd ..
-npx --prefix rules-tests firebase emulators:start --project demo-shiriki
+npm ci --prefix rules-tests
+rules-tests/node_modules/.bin/firebase emulators:start --project demo-shiriki --only auth,firestore
 flutter run -d chrome --dart-define=USE_EMULATOR=true
 ```
 
-On the Auth emulator, any phone number works and the code appears in the emulator UI at http://localhost:4000.
+Sign-in links sent while using the emulators appear in the emulator UI at http://localhost:4000 instead of an inbox.
 
-## Connecting a real Firebase project
+## Services
 
-1. Create the project in the Firebase console and enable Phone sign-in, Firestore and Storage.
-2. Run `flutterfire configure` to replace `lib/firebase_options.dart`.
-3. For Android phone sign-in, add the app's SHA-1 and SHA-256 fingerprints in the Firebase console.
-4. Deploy rules and indexes: `firebase deploy --only firestore,storage`.
+- **Firebase** (project `shiriki-app-c28a7`, Spark plan): Authentication (email link, Google) and Firestore.
+- **Cloudinary** (cloud `emik9dsy`): item photos, uploaded through the unsigned preset `shiriki_items`.
+  Firestore rules only accept photo URLs from this Cloudinary account.
 
-Never commit service-account keys.
+## Secrets (GitHub Actions)
+
+| Secret | Used for |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The Android upload key (PKCS12, base64) used to sign release builds |
+| `ANDROID_KEYSTORE_PASSWORD` | Its password |
+| `FIREBASE_SERVICE_ACCOUNT` | Deploying Firestore rules and indexes from CI |
+
+Keep a private backup of the upload key and its password. Never commit keys or service-account files.
 
 ## CI
 
-Every push runs `.github/workflows/ci.yml`: analyzer, tests, security-rule tests, and release builds for the web and Android. The APK and web build are attached to each successful run.
+Every push runs `.github/workflows/ci.yml`: analyzer, tests, security-rule tests, and release builds for the web and Android. On `main` it also deploys the Firestore rules and indexes, and publishes screenshots of each screen to the `screenshots` branch. The APK and web build are attached to each successful run.
