@@ -16,6 +16,12 @@ const screens = [
   ['06-my-items', 'amina', '/mine'],
   ['07-post-item', 'amina', '/items/new'],
   ['08-profile', 'amina', '/profile'],
+  ['09-requests-received', 'amina', '/requests'],
+  ['10-request-new', 'amina', '/requests/r-drill'],
+  ['11-request-chat', 'amina', '/requests/r-tent'],
+  ['12-item-booked', 'brian', '/items/tent'],
+  ['13-ask-to-borrow', 'brian', '/items/tent/request'],
+  ['14-item-requested', 'brian', '/items/drill'],
 ];
 
 const sizes = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };

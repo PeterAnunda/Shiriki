@@ -7,7 +7,9 @@ import '../../core/geo.dart';
 import '../../models/category.dart';
 import '../../models/item.dart';
 import '../../providers.dart';
+import '../../core/booking.dart';
 import '../../widgets/common.dart';
+import '../../widgets/request_widgets.dart';
 
 class ItemDetailScreen extends ConsumerWidget {
   const ItemDetailScreen({super.key, required this.itemId});
@@ -154,7 +156,8 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                if (mine) ..._ownerActions(item),
+                if (item.mode == ItemMode.lend) _availability(item),
+                if (mine) ..._ownerActions(item) else _askButton(item),
               ],
             ),
           ),
@@ -198,6 +201,49 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
         label: Text('Delete item', style: TextStyle(color: Theme.of(context).colorScheme.error)),
       ),
     ];
+  }
+
+  /// Booked dates and when the item is next free, from the merged booked ranges.
+  Widget _availability(Item item) {
+    final theme = Theme.of(context);
+    final booked = ref.watch(bookedRangesProvider(item.id)).value;
+    if (booked == null) return const SizedBox.shrink();
+    final today = dayKey(DateTime.now());
+    final next = nextFreeDay(today, booked);
+    final text = booked.isEmpty
+        ? 'Free on any day you pick.'
+        : '${next == today ? 'Free today.' : 'Next free ${formatDayRange(next, next)}.'} '
+            'Booked: ${describeBooked(booked)}.';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.event_available_outlined, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+        ],
+      ),
+    );
+  }
+
+  Widget _askButton(Item item) {
+    final existing = ref.watch(myOpenRequestProvider(item.id)).value;
+    if (existing != null) {
+      return OutlinedButton.icon(
+        onPressed: () => context.push('/requests/${existing.id}'),
+        icon: const Icon(Icons.forum_outlined),
+        label: Text('View your request (${existing.status.label.toLowerCase()})'),
+      );
+    }
+    if (!item.isAvailable) {
+      return const Text('The owner has paused this item, so it can\'t be requested right now.');
+    }
+    return FilledButton.icon(
+      onPressed: () => context.push('/items/${item.id}/request'),
+      icon: Icon(item.mode == ItemMode.lend ? Icons.event_outlined : Icons.volunteer_activism_outlined),
+      label: Text(item.mode == ItemMode.lend ? 'Ask to borrow' : 'Ask for it'),
+    );
   }
 
   Widget _photos(Item item) {

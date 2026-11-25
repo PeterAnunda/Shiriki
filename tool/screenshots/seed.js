@@ -35,6 +35,8 @@ const place = (lat, lng) => {
 };
 
 const daysAgo = (d) => Timestamp.fromDate(new Date(Date.now() - d * 86400000));
+const hoursAgo = (h) => Timestamp.fromDate(new Date(Date.now() - h * 3600000));
+const dayKey = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 const people = {
   amina: { displayName: 'Amina', areaName: 'Thika, Section 9', ...place(-1.0388, 37.0834) },
@@ -80,6 +82,39 @@ await env.withSecurityRulesDisabled(async (ctx) => {
       updatedAt: daysAgo(age),
     });
   }
+
+  // Requests, booked days and a chat
+  const req = (id, itemId, borrower, mode, start, end, status, message, extra = {}) => {
+    const item = items.find((i) => i[0] === itemId);
+    const owner = people[item[1]];
+    return setDoc(doc(db, 'requests', id), {
+      itemId, ownerId: item[1], ownerName: owner.displayName,
+      borrowerId: borrower, borrowerName: people[borrower].displayName,
+      itemTitle: item[2], itemPhoto: '', mode,
+      startDay: start, endDay: end, message, status,
+      createdAt: hoursAgo(30), updatedAt: hoursAgo(1), ...extra,
+    });
+  };
+  await req('r-drill', 'drill', 'brian', 'lend', dayKey(3), dayKey(5), 'pending',
+    'Hi Amina, could I borrow the drill to put up shelves this weekend?', { updatedAt: hoursAgo(2) });
+  await req('r-tent', 'tent', 'wanjiru', 'lend', dayKey(7), dayKey(9), 'accepted',
+    'We are going camping in Naivasha with the kids.', {
+      lastMessageAt: hoursAgo(1), lastMessageBy: 'wanjiru', ownerSeenAt: hoursAgo(5),
+    });
+  await req('r-projector', 'projector', 'brian', 'lend', dayKey(-1), dayKey(2), 'active',
+    'Movie night for my son\'s birthday!', { updatedAt: hoursAgo(20) });
+  await req('r-novels', 'novels', 'otieno', 'give', '', '', 'completed', '', { updatedAt: daysAgo(2) });
+  for (const d of [7, 8, 9]) await setDoc(doc(db, `items/tent/days/${dayKey(d)}`), { requestId: 'r-tent' });
+  for (const d of [-1, 0, 1, 2]) await setDoc(doc(db, `items/projector/days/${dayKey(d)}`), { requestId: 'r-projector' });
+  const chat = [
+    ['amina', 'Sure! It sleeps four comfortably. Pegs and a mallet are in the bag.', 4],
+    ['wanjiru', 'Perfect, thank you. Could I pick it up on Friday evening?', 3],
+    ['amina', 'Friday after 6pm works. I\'m near the Section 9 shops.', 2],
+    ['wanjiru', 'Great, see you then. I\'ll bring it back on Sunday night.', 1],
+  ];
+  for (const [i, [from, text, h]] of chat.entries()) {
+    await setDoc(doc(db, `requests/r-tent/messages/m${i}`), { senderId: from, text, createdAt: hoursAgo(h) });
+  }
 });
 await env.cleanup();
-console.log(`Seeded ${Object.keys(people).length} people and ${items.length} items`);
+console.log(`Seeded ${Object.keys(people).length} people, ${items.length} items and 4 requests`);

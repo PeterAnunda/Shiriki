@@ -2,11 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/booking.dart';
 import 'data/auth_repository.dart';
 import 'data/item_repository.dart';
 import 'data/location_service.dart';
 import 'data/photo_uploader.dart';
 import 'data/profile_repository.dart';
+import 'data/request_repository.dart';
+import 'models/borrow_request.dart';
 import 'models/item.dart';
 import 'models/profile.dart';
 
@@ -51,4 +54,47 @@ final nearbyItemsProvider = FutureProvider.family<List<NearbyItem>, double>((ref
         radiusKm: radiusKm,
         excludeOwnerId: profile.uid,
       );
+});
+
+// Requests
+
+final requestRepositoryProvider = Provider<RequestRepository>((ref) => RequestRepository(FirebaseFirestore.instance));
+
+final receivedRequestsProvider = StreamProvider<List<BorrowRequest>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(requestRepositoryProvider).received(user.uid);
+});
+
+final sentRequestsProvider = StreamProvider<List<BorrowRequest>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(requestRepositoryProvider).sent(user.uid);
+});
+
+final requestProvider = StreamProvider.family<BorrowRequest?, String>(
+    (ref, id) => ref.watch(requestRepositoryProvider).watch(id));
+
+final messagesProvider = StreamProvider.family<List<ChatMessage>, String>(
+    (ref, id) => ref.watch(requestRepositoryProvider).messages(id));
+
+final bookedRangesProvider = StreamProvider.family<List<DayRange>, String>(
+    (ref, itemId) => ref.watch(requestRepositoryProvider).bookedRanges(itemId));
+
+/// The signed-in person's open request for an item, if any.
+final myOpenRequestProvider = StreamProvider.family<BorrowRequest?, String>((ref, itemId) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(null);
+  return ref.watch(requestRepositoryProvider).openRequest(itemId: itemId, borrowerId: user.uid);
+});
+
+/// Requests waiting on the signed-in person: new ones to answer, plus unread messages.
+final requestsBadgeProvider = Provider<int>((ref) {
+  final uid = ref.watch(authStateProvider).value?.uid;
+  if (uid == null) return 0;
+  final all = [
+    ...?ref.watch(receivedRequestsProvider).value,
+    ...?ref.watch(sentRequestsProvider).value,
+  ];
+  return all.where((r) => r.needsActionFrom(uid) || r.hasUnreadFor(uid)).length;
 });

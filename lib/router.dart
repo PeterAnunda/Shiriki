@@ -11,6 +11,9 @@ import 'features/items/item_form_screen.dart';
 import 'features/items/my_items_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/profile_setup_screen.dart';
+import 'features/requests/request_form_screen.dart';
+import 'features/requests/request_screen.dart';
+import 'features/requests/requests_screen.dart';
 import 'providers.dart';
 
 /// Tells the router to re-check redirects when sign-in or profile state changes.
@@ -57,6 +60,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/', builder: (_, __) => const BrowseScreen()),
           ]),
           StatefulShellBranch(routes: [
+            GoRoute(path: '/requests', builder: (_, __) => const RequestsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(path: '/mine', builder: (_, __) => const MyItemsScreen()),
           ]),
           StatefulShellBranch(routes: [
@@ -68,6 +74,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/items/:id',
         builder: (_, state) => ItemDetailScreen(itemId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/items/:id/request',
+        builder: (_, state) => RequestFormScreen(itemId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/requests/:id',
+        builder: (_, state) => RequestScreen(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/items/:id/edit',
