@@ -192,6 +192,7 @@ jobs:
             echo "::warning::Cloudflare secrets are not set; the notification worker was not deployed"
             exit 0
           fi
+          set -o pipefail
           npx wrangler deploy 2>&1 | tee deploy.txt
           printf '%s' "$SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
