@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config.dart';
 import 'core/booking.dart';
 import 'data/account_repository.dart';
 import 'data/auth_repository.dart';
@@ -9,6 +10,7 @@ import 'data/item_repository.dart';
 import 'data/location_service.dart';
 import 'data/photo_uploader.dart';
 import 'data/profile_repository.dart';
+import 'data/push_service.dart';
 import 'data/request_repository.dart';
 import 'data/safety_repository.dart';
 import 'models/borrow_request.dart';
@@ -62,7 +64,12 @@ final nearbyItemsProvider = FutureProvider.family<List<NearbyItem>, double>((ref
 
 // Requests
 
-final requestRepositoryProvider = Provider<RequestRepository>((ref) => RequestRepository(FirebaseFirestore.instance));
+final notifyClientProvider = Provider<NotifyClient>((ref) => NotifyClient(FirebaseAuth.instance));
+
+final pushServiceProvider = Provider<PushService>((ref) => PushService(FirebaseFirestore.instance));
+
+final requestRepositoryProvider = Provider<RequestRepository>(
+    (ref) => RequestRepository(FirebaseFirestore.instance, ref.watch(notifyClientProvider)));
 
 final receivedRequestsProvider = StreamProvider<List<BorrowRequest>>((ref) {
   final user = ref.watch(authStateProvider).value;
@@ -119,3 +126,9 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) => AccountRe
       FirebaseFirestore.instance,
       ref.watch(requestRepositoryProvider),
     ));
+
+/// Whether this device gets push notifications (rechecked after turning them on).
+final pushEnabledProvider = FutureProvider<bool>((ref) async {
+  if (AppConfig.notifyUrl.isEmpty || !PushService.supported) return true;
+  return ref.watch(pushServiceProvider).isEnabled();
+});

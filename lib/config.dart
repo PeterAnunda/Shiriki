@@ -14,6 +14,13 @@ class AppConfig {
   /// Date shown at the top of the terms and privacy policy.
   static const legalUpdated = '25 November 2026';
 
+  /// The notification worker's address, e.g. https://shiriki-notify.<account>.workers.dev.
+  /// Notifications stay off until this is set.
+  static const notifyUrl = '';
+
+  /// Firebase Cloud Messaging's public "Web Push certificate" key, for notifications on the web.
+  static const webPushKey = '';
+
   static const cloudinaryCloud = 'emik9dsy';
 
   /// An unsigned upload preset limited to images in the Shiriki folder.

@@ -113,7 +113,10 @@ class ProfileScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.logout),
                   title: const Text('Sign out'),
-                  onTap: () => ref.read(authRepositoryProvider).signOut(),
+                  onTap: () async {
+                    await ref.read(pushServiceProvider).disable(profile.uid);
+                    await ref.read(authRepositoryProvider).signOut();
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(

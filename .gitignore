@@ -36,3 +36,5 @@ rules-tests/node_modules/
 service-account*.json
 tool/screenshots/node_modules/
 tool/screenshots/shots/
+notify/node_modules/
+notify/.wrangler/

@@ -30,7 +30,9 @@ class RequestsScreen extends ConsumerWidget {
             tab('Sent', waiting(sent.value)),
           ]),
         ),
-        body: TabBarView(children: [
+        body: Column(children: [
+          if (ref.watch(pushEnabledProvider).value == false) const _TurnOnNotifications(),
+          Expanded(child: TabBarView(children: [
           _RequestList(
             async: received,
             uid: uid,
@@ -45,7 +47,40 @@ class RequestsScreen extends ConsumerWidget {
             emptyMessage: 'Find something nearby and ask to borrow it.',
             onRetry: () => ref.invalidate(sentRequestsProvider),
           ),
+        ])),
         ]),
+      ),
+    );
+  }
+}
+
+class _TurnOnNotifications extends ConsumerWidget {
+  const _TurnOnNotifications();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Card(
+        color: theme.colorScheme.primaryContainer,
+        child: ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: const Text('Know when someone replies'),
+          subtitle: const Text('Get a notification for new requests and messages.'),
+          trailing: TextButton(
+            onPressed: () async {
+              final uid = ref.read(authStateProvider).value?.uid;
+              if (uid == null) return;
+              final on = await ref.read(pushServiceProvider).enable(uid);
+              ref.invalidate(pushEnabledProvider);
+              if (!on && context.mounted) {
+                showMessage(context, 'Notifications are blocked. Allow them in your phone or browser settings.');
+              }
+            },
+            child: const Text('Turn on'),
+          ),
+        ),
       ),
     );
   }

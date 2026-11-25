@@ -165,6 +165,38 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
           echo "::notice::Published to https://shiriki-app-c28a7.web.app"
 
+  notify:
+    name: Notification worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: notify
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: notify/package-lock.json
+      - run: npm ci
+      - run: node --test --test-reporter=spec
+      - name: Deploy to Cloudflare
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set; the notification worker was not deployed"
+            exit 0
+          fi
+          npx wrangler deploy 2>&1 | tee deploy.txt
+          printf '%s' "$SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
+          echo "::notice::Notification worker: $url"
+
   rules:
     name: Security rules
     runs-on: ubuntu-latest

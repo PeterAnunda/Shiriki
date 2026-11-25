@@ -115,6 +115,9 @@ class ErrorView extends StatelessWidget {
       );
 }
 
+/// Lets code outside a screen (like incoming notifications) show a message.
+final appMessenger = GlobalKey<ScaffoldMessengerState>();
+
 void showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

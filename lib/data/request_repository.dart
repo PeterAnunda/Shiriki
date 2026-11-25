@@ -5,6 +5,7 @@ import '../models/borrow_request.dart';
 import '../models/category.dart';
 import '../models/item.dart';
 import '../models/profile.dart';
+import 'push_service.dart';
 
 class BookingClashException implements Exception {
   const BookingClashException();
@@ -14,9 +15,10 @@ class BookingClashException implements Exception {
 }
 
 class RequestRepository {
-  RequestRepository(this._db);
+  RequestRepository(this._db, [this._notify]);
 
   final FirebaseFirestore _db;
+  final NotifyClient? _notify;
 
   CollectionReference<Map<String, dynamic>> get _requests => _db.collection('requests');
   CollectionReference<Map<String, dynamic>> _days(String itemId) =>
@@ -90,6 +92,7 @@ class RequestRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    _notify?.send(ref.id, NotifyEvent.requested);
     return ref.id;
   }
 
@@ -115,13 +118,23 @@ class RequestRepository {
       if (r.isLend && e.code == 'permission-denied') throw const BookingClashException();
       rethrow;
     }
+    _notify?.send(r.id, NotifyEvent.accepted);
   }
 
-  Future<void> decline(BorrowRequest r) => _closeWith(r, RequestStatus.declined);
+  Future<void> decline(BorrowRequest r) async {
+    await _closeWith(r, RequestStatus.declined);
+    _notify?.send(r.id, NotifyEvent.declined);
+  }
 
-  Future<void> cancel(BorrowRequest r) => _closeWith(r, RequestStatus.cancelled);
+  Future<void> cancel(BorrowRequest r) async {
+    await _closeWith(r, RequestStatus.cancelled);
+    _notify?.send(r.id, NotifyEvent.cancelled);
+  }
 
-  Future<void> markHandedOver(BorrowRequest r) => _requests.doc(r.id).update(_status(RequestStatus.active));
+  Future<void> markHandedOver(BorrowRequest r) async {
+    await _requests.doc(r.id).update(_status(RequestStatus.active));
+    _notify?.send(r.id, NotifyEvent.handedOver);
+  }
 
   /// Returned (lending) or collected (giving). A given-away item is also marked as given.
   Future<void> complete(BorrowRequest r) async {
@@ -140,6 +153,7 @@ class RequestRepository {
     }
     batch.update(_requests.doc(r.id), _status(RequestStatus.completed));
     await batch.commit();
+    _notify?.send(r.id, NotifyEvent.completed);
   }
 
   Future<void> _closeWith(BorrowRequest r, RequestStatus status) async {
@@ -165,7 +179,7 @@ class RequestRepository {
       .snapshots()
       .map((q) => q.docs.map((d) => ChatMessage.fromMap(d.id, d.data())).toList());
 
-  Future<void> send({required String requestId, required String senderId, required String text}) {
+  Future<void> send({required String requestId, required String senderId, required String text}) async {
     final batch = _db.batch();
     batch.set(_requests.doc(requestId).collection('messages').doc(), {
       'senderId': senderId,
@@ -177,7 +191,8 @@ class RequestRepository {
       'lastMessageBy': senderId,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    return batch.commit();
+    await batch.commit();
+    _notify?.send(requestId, NotifyEvent.message);
   }
 
   Future<void> markSeen(BorrowRequest r, String uid) => _requests
