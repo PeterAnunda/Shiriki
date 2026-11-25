@@ -22,7 +22,7 @@ values = {'{{SUPPORT_EMAIL}}': const('supportEmail'), '{{UPDATED}}': const('lega
 def inline(text):
     text = html.escape(text)
     text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
-    return re.sub(r'([\w.+-]+@[\w-]+\.[\w.]+)', r'<a href="mailto:\1">\1</a>', text)
+    return re.sub(r'([\w.+-]+@[\w-]+(?:\.[\w-]+)+)', r'<a href="mailto:\1">\1</a>', text)
 
 
 def render(source):

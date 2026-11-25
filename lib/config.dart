@@ -9,7 +9,7 @@ class AppConfig {
   static const androidPackage = 'social.shiriki.shiriki';
 
   /// Public contact address shown in the terms and privacy policy.
-  static const supportEmail = 'SUPPORT_EMAIL_PENDING';
+  static const supportEmail = 'help.shiriki@gmail.com';
 
   /// Date shown at the top of the terms and privacy policy.
   static const legalUpdated = '25 November 2026';
