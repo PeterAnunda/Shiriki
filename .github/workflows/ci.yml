@@ -17,6 +17,10 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: write
+    defaults:
+      run:
+        # Explicit bash turns on pipefail, so a failing build piped through tee fails the step
+        shell: bash
     steps:
       - uses: actions/checkout@v5
 
@@ -28,7 +32,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       # Resolve packages; on main, commit pubspec.lock if pubspec.yaml changed what it resolves to
       - name: Resolve packages
