@@ -89,9 +89,10 @@ describe('profiles', () => {
     await assertFails(getDoc(doc(db(null), 'users', 'amina')));
   });
 
-  test('profiles cannot be deleted from the app', async () => {
+  test('only the owner can delete a profile (when deleting their account)', async () => {
     await setDoc(doc(db('amina'), 'users', 'amina'), profile());
-    await assertFails(deleteDoc(doc(db('amina'), 'users', 'amina')));
+    await assertFails(deleteDoc(doc(db('brian'), 'users', 'amina')));
+    await assertSucceeds(deleteDoc(doc(db('amina'), 'users', 'amina')));
   });
 });
 
