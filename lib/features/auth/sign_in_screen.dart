@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/validators.dart';
@@ -91,6 +92,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 40),
                   body,
+                  const SizedBox(height: 32),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('By continuing you agree to the', style: theme.textTheme.bodySmall),
+                      TextButton(onPressed: () => context.push('/terms'), child: const Text('Terms of use')),
+                      Text('and', style: theme.textTheme.bodySmall),
+                      TextButton(onPressed: () => context.push('/privacy'), child: const Text('Privacy policy')),
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -8,6 +8,7 @@ import '../../models/borrow_request.dart';
 import '../../providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/request_widgets.dart';
+import '../../widgets/safety_menu.dart';
 
 /// One request: its status, the actions available, and the chat between owner and borrower.
 class RequestScreen extends ConsumerWidget {
@@ -121,7 +122,9 @@ class _RequestViewState extends ConsumerState<_RequestView> {
       await ref.read(requestRepositoryProvider).send(requestId: widget.request.id, senderId: _uid, text: text);
       _text.clear();
     } catch (e) {
-      if (mounted) showMessage(context, friendlyError(e));
+      if (!mounted) return;
+      final blocked = e.toString().contains('permission-denied');
+      showMessage(context, blocked ? 'Your message wasn\'t sent. This person may have blocked you.' : friendlyError(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -134,6 +137,8 @@ class _RequestViewState extends ConsumerState<_RequestView> {
     final messages = ref.watch(messagesProvider(r.id)).value ?? const <ChatMessage>[];
     _markSeenIfNeeded(r, uid);
     _followNewMessages(messages.length);
+    final otherId = r.isOwner(uid) ? r.borrowerId : r.ownerId;
+    final iBlocked = ref.watch(blockedProvider).value?.contains(otherId) ?? false;
 
     // Summary first, then the borrower's opening message, then the chat
     final children = <Widget>[
@@ -147,7 +152,12 @@ class _RequestViewState extends ConsumerState<_RequestView> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(r.otherName(uid))),
+      appBar: AppBar(
+        title: Text(r.otherName(uid)),
+        actions: [
+          SafetyMenu(personId: r.isOwner(uid) ? r.borrowerId : r.ownerId, personName: r.otherName(uid)),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -158,7 +168,12 @@ class _RequestViewState extends ConsumerState<_RequestView> {
                 children: children,
               ),
             ),
-            if (r.status.isOpen) _composer() else _closedNote(context),
+            if (iBlocked)
+              _note(context, 'You blocked ${r.otherName(uid)}, so you can\'t message each other.')
+            else if (r.status.isOpen)
+              _composer()
+            else
+              _note(context, 'This request is closed, so the chat is read-only.'),
           ],
         ),
       ),
@@ -248,12 +263,12 @@ class _RequestViewState extends ConsumerState<_RequestView> {
     );
   }
 
-  Widget _closedNote(BuildContext context) {
+  Widget _note(BuildContext context, String text) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Text(
-        'This request is closed, so the chat is read-only.',
+        text,
         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         textAlign: TextAlign.center,
       ),

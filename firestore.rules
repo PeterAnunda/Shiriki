@@ -59,8 +59,45 @@ service cloud.firestore {
       allow update: if isUser(uid)
         && validProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
-      // Removing an account and its items is handled separately, not from the app
-      allow delete: if false;
+      // Deleting an account removes the profile last, after items and private data
+      allow delete: if isUser(uid);
+
+      // People this user has blocked. Only they can see their list; rules check it with exists().
+      match /blocked/{otherUid} {
+        allow read, delete: if isUser(uid);
+        allow create: if isUser(uid)
+          && otherUid != uid
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time;
+      }
+
+      // Push notification tokens for this user's devices
+      match /devices/{deviceId} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && text(request.resource.data.token, 10, 4096)
+          && request.resource.data.platform in ['android', 'web']
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+
+    function blocked(byUid, otherUid) {
+      return exists(/databases/$(database)/documents/users/$(byUid)/blocked/$(otherUid));
+    }
+
+    // Reports go to a collection only the project owner reads, in the Firebase console
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetType in ['item', 'user']
+        && text(request.resource.data.targetId, 1, 128)
+        && request.resource.data.targetId != request.auth.uid
+        && request.resource.data.reason in ['unsafe', 'scam', 'offensive', 'prohibited', 'spam', 'other']
+        && text(request.resource.data.details, 0, 500)
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
     // Items
@@ -114,6 +151,10 @@ service cloud.firestore {
 
     // Requests
 
+    function notBlockedEitherWay(r) {
+      return !blocked(r.ownerId, r.borrowerId) && !blocked(r.borrowerId, r.ownerId);
+    }
+
     function isParty(r) {
       return request.auth.uid == r.ownerId || request.auth.uid == r.borrowerId;
     }
@@ -156,6 +197,8 @@ service cloud.firestore {
         && d.borrowerId == request.auth.uid
         && d.ownerId == item.ownerId
         && d.ownerId != d.borrowerId
+        && !blocked(d.ownerId, d.borrowerId)
+        && !blocked(d.borrowerId, d.ownerId)
         && item.status == 'available'
         && d.mode == item.mode
         && d.itemTitle == item.title
@@ -223,7 +266,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
           && request.resource.data.senderId == request.auth.uid
           && text(request.resource.data.text, 1, 1000)
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          && notBlockedEitherWay(get(/databases/$(database)/documents/requests/$(requestId)).data);
         allow update, delete: if false;
       }
     }

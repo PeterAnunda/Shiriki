@@ -8,6 +8,12 @@ class AppConfig {
   static const authLinkDomain = 'shiriki-app-c28a7.firebaseapp.com';
   static const androidPackage = 'social.shiriki.shiriki';
 
+  /// Public contact address shown in the terms and privacy policy.
+  static const supportEmail = 'SUPPORT_EMAIL_PENDING';
+
+  /// Date shown at the top of the terms and privacy policy.
+  static const legalUpdated = '25 November 2026';
+
   static const cloudinaryCloud = 'emik9dsy';
 
   /// An unsigned upload preset limited to images in the Shiriki folder.

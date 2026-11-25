@@ -106,6 +106,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await req('r-novels', 'novels', 'otieno', 'give', '', '', 'completed', '', { updatedAt: daysAgo(2) });
   for (const d of [7, 8, 9]) await setDoc(doc(db, `items/tent/days/${dayKey(d)}`), { requestId: 'r-tent' });
   for (const d of [-1, 0, 1, 2]) await setDoc(doc(db, `items/projector/days/${dayKey(d)}`), { requestId: 'r-projector' });
+  await setDoc(doc(db, 'users/amina/blocked/otieno'), { createdAt: daysAgo(3) });
   const chat = [
     ['amina', 'Sure! It sleeps four comfortably. Pegs and a mallet are in the bag.', 4],
     ['wanjiru', 'Perfect, thank you. Could I pick it up on Friday evening?', 3],

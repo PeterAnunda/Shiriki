@@ -10,6 +10,7 @@ import '../../providers.dart';
 import '../../core/booking.dart';
 import '../../widgets/common.dart';
 import '../../widgets/request_widgets.dart';
+import '../../widgets/safety_menu.dart';
 
 class ItemDetailScreen extends ConsumerWidget {
   const ItemDetailScreen({super.key, required this.itemId});
@@ -105,7 +106,9 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
               tooltip: 'Edit',
               icon: const Icon(Icons.edit_outlined),
               onPressed: _busy ? null : () => context.push('/items/${item.id}/edit'),
-            ),
+            )
+          else
+            SafetyMenu(personId: item.ownerId, personName: item.ownerName, itemId: item.id),
         ],
       ),
       body: ListView(
@@ -228,6 +231,9 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
   }
 
   Widget _askButton(Item item) {
+    if (ref.watch(blockedProvider).value?.contains(item.ownerId) ?? false) {
+      return Text('You blocked ${item.ownerName}. Unblock them from the ⋮ menu to ask for this item.');
+    }
     final existing = ref.watch(myOpenRequestProvider(item.id)).value;
     if (existing != null) {
       return OutlinedButton.icon(

@@ -130,6 +130,41 @@ jobs:
             --project shiriki-app-c28a7 --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
 
+  web:
+    name: Publish web app
+    needs: [app, deploy]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build
+        run: |
+          flutter pub get
+          flutter build web --release
+          python3 tool/legal_html.py build/web
+      - name: Deploy to Firebase Hosting
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set; the web app was not published"
+            exit 0
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm ci --prefix rules-tests
+          rules-tests/node_modules/.bin/firebase deploy --only hosting --project shiriki-app-c28a7 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+          echo "::notice::Published to https://shiriki-app-c28a7.web.app"
+
   rules:
     name: Security rules
     runs-on: ubuntu-latest
@@ -149,7 +184,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm ci
-      - run: npx firebase emulators:exec --project demo-shiriki --only firestore "node --test --test-reporter=spec"
+      - run: npx firebase emulators:exec --project demo-shiriki --only firestore "node --test --test-concurrency=1 --test-reporter=spec"
 
   screens:
     name: Screenshots

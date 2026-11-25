@@ -9,6 +9,8 @@ import 'features/home/splash_screen.dart';
 import 'features/items/item_detail_screen.dart';
 import 'features/items/item_form_screen.dart';
 import 'features/items/my_items_screen.dart';
+import 'features/legal/legal_screen.dart';
+import 'features/profile/blocked_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/profile_setup_screen.dart';
 import 'features/requests/request_form_screen.dart';
@@ -38,6 +40,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Where the person was heading, kept across splash, sign-in and setup
       final from = state.uri.queryParameters['from'] ?? (entry.contains(loc) ? '/' : state.uri.toString());
       String? holdAt(String path) => loc == path ? null : Uri(path: path, queryParameters: {'from': from}).toString();
+
+      // The terms and privacy policy are readable by anyone
+      if (loc == '/terms' || loc == '/privacy') return null;
 
       if (auth.isLoading && !auth.hasValue) return holdAt('/splash');
       if (auth.value == null) return holdAt('/sign-in');
@@ -87,6 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/items/:id/edit',
         builder: (_, state) => ItemFormScreen(itemId: state.pathParameters['id']),
       ),
+      GoRoute(path: '/terms', builder: (_, __) => const LegalScreen(doc: LegalDoc.terms)),
+      GoRoute(path: '/privacy', builder: (_, __) => const LegalScreen(doc: LegalDoc.privacy)),
+      GoRoute(path: '/profile/blocked', builder: (_, __) => const BlockedScreen()),
       GoRoute(path: '/profile/edit', builder: (_, __) => const ProfileSetupScreen(editing: true)),
     ],
   );

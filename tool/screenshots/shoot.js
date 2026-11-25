@@ -22,6 +22,8 @@ const screens = [
   ['12-item-booked', 'brian', '/items/tent'],
   ['13-ask-to-borrow', 'brian', '/items/tent/request'],
   ['14-item-requested', 'brian', '/items/drill'],
+  ['15-privacy', null, '/privacy'],
+  ['16-blocked', 'amina', '/profile/blocked'],
 ];
 
 const sizes = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };

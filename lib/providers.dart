@@ -3,12 +3,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/booking.dart';
+import 'data/account_repository.dart';
 import 'data/auth_repository.dart';
 import 'data/item_repository.dart';
 import 'data/location_service.dart';
 import 'data/photo_uploader.dart';
 import 'data/profile_repository.dart';
 import 'data/request_repository.dart';
+import 'data/safety_repository.dart';
 import 'models/borrow_request.dart';
 import 'models/item.dart';
 import 'models/profile.dart';
@@ -48,12 +50,14 @@ const radiusChoicesKm = [2.0, 5.0, 10.0, 25.0];
 final nearbyItemsProvider = FutureProvider.family<List<NearbyItem>, double>((ref, radiusKm) async {
   final profile = ref.watch(myProfileProvider).value;
   if (profile == null) return const [];
-  return ref.watch(itemRepositoryProvider).nearby(
+  final blocked = ref.watch(blockedProvider).value ?? const <String>{};
+  final items = await ref.watch(itemRepositoryProvider).nearby(
         lat: profile.lat,
         lng: profile.lng,
         radiusKm: radiusKm,
         excludeOwnerId: profile.uid,
       );
+  return items.where((n) => !blocked.contains(n.item.ownerId)).toList();
 });
 
 // Requests
@@ -98,3 +102,20 @@ final requestsBadgeProvider = Provider<int>((ref) {
   ];
   return all.where((r) => r.needsActionFrom(uid) || r.hasUnreadFor(uid)).length;
 });
+
+// Safety
+
+final safetyRepositoryProvider = Provider<SafetyRepository>((ref) => SafetyRepository(FirebaseFirestore.instance));
+
+/// People the signed-in person has blocked.
+final blockedProvider = StreamProvider<Set<String>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const <String>{});
+  return ref.watch(safetyRepositoryProvider).blockedBy(user.uid);
+});
+
+final accountRepositoryProvider = Provider<AccountRepository>((ref) => AccountRepository(
+      FirebaseAuth.instance,
+      FirebaseFirestore.instance,
+      ref.watch(requestRepositoryProvider),
+    ));
