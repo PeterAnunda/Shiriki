@@ -48,8 +48,8 @@ class PushService {
   FirebaseMessaging get _fcm => FirebaseMessaging.instance;
   StreamSubscription<String>? _refresh;
 
-  /// Push works on Android, and on the web once the web push key is set.
-  static bool get supported => !kIsWeb || AppConfig.webPushKey.isNotEmpty;
+  /// Push is on once the notification worker exists; the web also needs the web push key.
+  static bool get supported => AppConfig.notifyUrl.isNotEmpty && (!kIsWeb || AppConfig.webPushKey.isNotEmpty);
 
   Future<bool> isEnabled() async {
     if (!supported) return false;

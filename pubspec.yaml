@@ -12,7 +12,7 @@ dependencies:
   cloud_firestore: ^7.2.0
   firebase_auth: ^7.1.0
   firebase_core: ^5.2.0
-  firebase_messaging: any
+  firebase_messaging: ^17.1.0
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0

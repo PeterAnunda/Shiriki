@@ -19,7 +19,8 @@ class AppConfig {
   static const notifyUrl = '';
 
   /// Firebase Cloud Messaging's public "Web Push certificate" key, for notifications on the web.
-  static const webPushKey = '';
+  static const webPushKey =
+      'BHQyD75kb8xmoRKAqmQQJlnp7KNWO61h3HCZwlT1XTsinnloZpEb6qEYBUIwUI7dtun9LNZdgjMlW22rVcxwCzg';
 
   static const cloudinaryCloud = 'emik9dsy';
 
