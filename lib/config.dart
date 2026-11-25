@@ -15,5 +15,5 @@ class AppConfig {
 
   /// The "Web client ID" from Firebase Authentication's Google provider.
   /// Google sign-in on Android stays hidden until this is set.
-  static const googleWebClientId = '';
+  static const googleWebClientId = '297368053337-q0o53dmnud6j7m8pugt36pg4c6g34qr9.apps.googleusercontent.com';
 }
