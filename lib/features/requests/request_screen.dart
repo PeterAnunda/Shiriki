@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/request_repository.dart';
 import '../../models/borrow_request.dart';
-import '../../models/category.dart';
 import '../../providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/request_widgets.dart';
@@ -40,6 +39,8 @@ class _RequestView extends ConsumerStatefulWidget {
 
 class _RequestViewState extends ConsumerState<_RequestView> {
   final _text = TextEditingController();
+  final _scroll = ScrollController();
+  int _shownMessages = -1;
   bool _busy = false;
   bool _sending = false;
   DateTime? _markedFor;
@@ -47,7 +48,24 @@ class _RequestViewState extends ConsumerState<_RequestView> {
   @override
   void dispose() {
     _text.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// Scrolls to the newest message when the screen opens and when messages arrive.
+  void _followNewMessages(int count) {
+    if (count == _shownMessages) return;
+    final first = _shownMessages < 0;
+    _shownMessages = count;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      if (first) {
+        _scroll.jumpTo(end);
+      } else {
+        _scroll.animateTo(end, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
   }
 
   String get _uid => ref.read(authStateProvider).value?.uid ?? '';
@@ -115,16 +133,17 @@ class _RequestViewState extends ConsumerState<_RequestView> {
     final uid = ref.watch(authStateProvider).value?.uid ?? '';
     final messages = ref.watch(messagesProvider(r.id)).value ?? const <ChatMessage>[];
     _markSeenIfNeeded(r, uid);
+    _followNewMessages(messages.length);
 
-    // The list is reversed so it starts at the newest message; the summary sits at the top
+    // Summary first, then the borrower's opening message, then the chat
     final children = <Widget>[
-      for (final m in messages.reversed) _Bubble(message: m, mine: m.senderId == uid),
+      _Summary(request: r, uid: uid, actions: _actions(r, uid)),
       if (r.message.isNotEmpty)
         _Bubble(
           message: ChatMessage(id: 'opening', senderId: r.borrowerId, text: r.message, createdAt: r.createdAt),
           mine: r.borrowerId == uid,
         ),
-      _Summary(request: r, uid: uid, busy: _busy, actions: _actions(r, uid)),
+      for (final m in messages) _Bubble(message: m, mine: m.senderId == uid),
     ];
 
     return Scaffold(
@@ -134,7 +153,7 @@ class _RequestViewState extends ConsumerState<_RequestView> {
           children: [
             Expanded(
               child: ListView(
-                reverse: true,
+                controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 children: children,
               ),
@@ -243,10 +262,9 @@ class _RequestViewState extends ConsumerState<_RequestView> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.request, required this.uid, required this.busy, required this.actions});
+  const _Summary({required this.request, required this.uid, required this.actions});
   final BorrowRequest request;
   final String uid;
-  final bool busy;
   final List<Widget> actions;
 
   String _explain() {
@@ -298,7 +316,7 @@ class _Summary extends StatelessWidget {
                         height: 56,
                         child: ItemPhoto(
                           url: r.itemPhoto.isEmpty ? null : r.itemPhoto,
-                          category: ItemCategory.other,
+                          category: r.itemCategory,
                           iconSize: 24,
                           width: 160,
                         ),

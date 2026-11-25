@@ -90,7 +90,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
     return setDoc(doc(db, 'requests', id), {
       itemId, ownerId: item[1], ownerName: owner.displayName,
       borrowerId: borrower, borrowerName: people[borrower].displayName,
-      itemTitle: item[2], itemPhoto: '', mode,
+      itemTitle: item[2], itemCategory: item[4], itemPhoto: '', mode,
       startDay: start, endDay: end, message, status,
       createdAt: hoursAgo(30), updatedAt: hoursAgo(1), ...extra,
     });

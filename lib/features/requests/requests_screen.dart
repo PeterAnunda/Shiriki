@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/borrow_request.dart';
-import '../../models/category.dart';
 import '../../providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/request_widgets.dart';
@@ -117,7 +116,7 @@ class _RequestTile extends StatelessWidget {
                   height: 56,
                   child: ItemPhoto(
                     url: r.itemPhoto.isEmpty ? null : r.itemPhoto,
-                    category: ItemCategory.other,
+                    category: r.itemCategory,
                     iconSize: 24,
                     width: 160,
                   ),

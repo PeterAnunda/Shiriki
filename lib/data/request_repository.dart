@@ -80,6 +80,7 @@ class RequestRepository {
       'borrowerId': borrower.uid,
       'borrowerName': borrower.displayName,
       'itemTitle': item.title,
+      'itemCategory': item.category.name,
       'itemPhoto': item.photoUrls.isEmpty ? '' : item.photoUrls.first,
       'mode': item.mode.name,
       'startDay': item.mode == ItemMode.lend ? startDay : '',

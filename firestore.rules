@@ -148,10 +148,10 @@ service cloud.firestore {
 
     function validNewRequest(d, item) {
       return d.keys().hasOnly(['itemId', 'ownerId', 'ownerName', 'borrowerId', 'borrowerName', 'itemTitle',
-                               'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
+                               'itemCategory', 'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
                                'createdAt', 'updatedAt'])
         && d.keys().hasAll(['itemId', 'ownerId', 'ownerName', 'borrowerId', 'borrowerName', 'itemTitle',
-                            'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
+                            'itemCategory', 'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
                             'createdAt', 'updatedAt'])
         && d.borrowerId == request.auth.uid
         && d.ownerId == item.ownerId
@@ -159,6 +159,7 @@ service cloud.firestore {
         && item.status == 'available'
         && d.mode == item.mode
         && d.itemTitle == item.title
+        && d.itemCategory == item.category
         && d.ownerName == item.ownerName
         && (d.itemPhoto == '' || photo(d.itemPhoto))
         && text(d.borrowerName, 2, 40)

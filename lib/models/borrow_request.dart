@@ -28,6 +28,7 @@ class BorrowRequest {
     required this.borrowerId,
     required this.borrowerName,
     required this.itemTitle,
+    required this.itemCategory,
     required this.itemPhoto,
     required this.mode,
     required this.startDay,
@@ -49,6 +50,7 @@ class BorrowRequest {
   final String borrowerId;
   final String borrowerName;
   final String itemTitle;
+  final ItemCategory itemCategory;
   final String itemPhoto;
   final ItemMode mode;
   final String startDay;
@@ -87,6 +89,7 @@ class BorrowRequest {
         borrowerId: m['borrowerId'] as String? ?? '',
         borrowerName: m['borrowerName'] as String? ?? '',
         itemTitle: m['itemTitle'] as String? ?? '',
+        itemCategory: ItemCategory.fromName(m['itemCategory'] as String?),
         itemPhoto: m['itemPhoto'] as String? ?? '',
         mode: ItemMode.fromName(m['mode'] as String?),
         startDay: m['startDay'] as String? ?? '',

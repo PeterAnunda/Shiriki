@@ -52,6 +52,7 @@ const request = (overrides = {}) => ({
   borrowerId: 'brian',
   borrowerName: 'Brian',
   itemTitle: 'Cordless drill',
+  itemCategory: 'tools',
   itemPhoto: '',
   mode: 'lend',
   startDay: day(2),
@@ -109,10 +110,10 @@ describe('creating requests', () => {
 
   test('a free item is requested without dates', async () => {
     await assertSucceeds(setDoc(doc(db('brian'), 'requests', 'r1'), request({
-      itemId: 'novels', itemTitle: 'Box of novels', mode: 'give', startDay: '', endDay: '',
+      itemId: 'novels', itemTitle: 'Box of novels', itemCategory: 'books', mode: 'give', startDay: '', endDay: '',
     })));
     await assertFails(setDoc(doc(db('brian'), 'requests', 'r2'), request({
-      itemId: 'novels', itemTitle: 'Box of novels', mode: 'give',
+      itemId: 'novels', itemTitle: 'Box of novels', itemCategory: 'books', mode: 'give',
     })));
   });
 
@@ -131,6 +132,7 @@ describe('creating requests', () => {
   test('the request must match the item', async () => {
     await assertFails(setDoc(doc(db('brian'), 'requests', 'r1'), request({ ownerId: 'carol' })));
     await assertFails(setDoc(doc(db('brian'), 'requests', 'r2'), request({ itemTitle: 'Free car' })));
+    await assertFails(setDoc(doc(db('brian'), 'requests', 'r4'), request({ itemCategory: 'books' })));
     await assertFails(setDoc(doc(db('brian'), 'requests', 'r3'), request({ mode: 'give', startDay: '', endDay: '' })));
   });
 
