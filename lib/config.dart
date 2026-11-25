@@ -16,7 +16,7 @@ class AppConfig {
 
   /// The notification worker's address, e.g. https://shiriki-notify.<account>.workers.dev.
   /// Notifications stay off until this is set.
-  static const notifyUrl = '';
+  static const notifyUrl = 'https://shiriki-notify.help-shiriki.workers.dev';
 
   /// Firebase Cloud Messaging's public "Web Push certificate" key, for notifications on the web.
   static const webPushKey =

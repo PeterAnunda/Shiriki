@@ -192,10 +192,6 @@ jobs:
             echo "::warning::Cloudflare secrets are not set; the notification worker was not deployed"
             exit 0
           fi
-          # Which workers.dev subdomain this account has (read-only; prints no secrets)
-          curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \
-            | jq -c '{success, subdomain: .result.subdomain, errors: [.errors[]?.message]}'
           set -o pipefail
           npx wrangler deploy 2>&1 | tee deploy.txt
           printf '%s' "$SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
