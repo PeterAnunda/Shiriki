@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/geo.dart';
+import '../../models/borrow_request.dart';
 import '../../models/category.dart';
 import '../../models/item.dart';
 import '../../providers.dart';
@@ -239,7 +240,7 @@ class _ItemDetailState extends ConsumerState<_ItemDetail> {
       return OutlinedButton.icon(
         onPressed: () => context.push('/requests/${existing.id}'),
         icon: const Icon(Icons.forum_outlined),
-        label: Text('View your request (${existing.status.label.toLowerCase()})'),
+        label: Text('View your request (${existing.status == RequestStatus.active ? 'you have it' : existing.status.label.toLowerCase()})'),
       );
     }
     if (!item.isAvailable) {
