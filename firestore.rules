@@ -97,6 +97,134 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && validItem(request.resource.data);
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Booked days: one document per day, named YYYY-MM-DD. A day can only be created,
+      // never overwritten, so two bookings can't both claim it.
+      match /days/{day} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['requestId'])
+          && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && claimsDay(getAfter(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data,
+                       itemId, day);
+        allow delete: if signedIn()
+          && isParty(get(/databases/$(database)/documents/requests/$(resource.data.requestId)).data);
+      }
+    }
+
+    // Requests
+
+    function isParty(r) {
+      return request.auth.uid == r.ownerId || request.auth.uid == r.borrowerId;
+    }
+
+    // Accepting writes the request and its days in one batch, so the request is read as it will be after the batch
+    function claimsDay(r, itemId, day) {
+      return r.ownerId == request.auth.uid
+        && r.itemId == itemId
+        && r.status == 'accepted'
+        && r.mode == 'lend'
+        && day >= r.startDay && day <= r.endDay;
+    }
+
+    function asDate(s) {
+      return timestamp.date(int(s[0:4]), int(s[5:7]), int(s[8:10]));
+    }
+
+    function validDay(s) {
+      return s is string && s.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    // Lending: 1 to 14 days, starting no earlier than yesterday (time zones) and within 90 days
+    function validDates(d) {
+      return d.mode == 'give'
+        ? d.startDay == '' && d.endDay == ''
+        : validDay(d.startDay) && validDay(d.endDay)
+          && d.startDay <= d.endDay
+          && (asDate(d.endDay) - asDate(d.startDay)).seconds() <= 13 * 86400
+          && asDate(d.startDay) >= request.time - duration.value(2, 'd')
+          && asDate(d.startDay) <= request.time + duration.value(90, 'd');
+    }
+
+    function validNewRequest(d, item) {
+      return d.keys().hasOnly(['itemId', 'ownerId', 'ownerName', 'borrowerId', 'borrowerName', 'itemTitle',
+                               'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
+                               'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['itemId', 'ownerId', 'ownerName', 'borrowerId', 'borrowerName', 'itemTitle',
+                            'itemPhoto', 'mode', 'startDay', 'endDay', 'message', 'status',
+                            'createdAt', 'updatedAt'])
+        && d.borrowerId == request.auth.uid
+        && d.ownerId == item.ownerId
+        && d.ownerId != d.borrowerId
+        && item.status == 'available'
+        && d.mode == item.mode
+        && d.itemTitle == item.title
+        && d.ownerName == item.ownerName
+        && (d.itemPhoto == '' || photo(d.itemPhoto))
+        && text(d.borrowerName, 2, 40)
+        && text(d.message, 0, 300)
+        && d.status == 'pending'
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && validDates(d);
+    }
+
+    function changed(d, o) {
+      return d.diff(o).affectedKeys();
+    }
+
+    // Who may move a request from one status to another
+    function allowedStatusChange(d, o, rid) {
+      let owner = request.auth.uid == o.ownerId;
+      let borrower = request.auth.uid == o.borrowerId;
+      let lend = o.mode == 'lend';
+      return (owner && (
+          (o.status == 'pending' && d.status == 'accepted' && (!lend || daysClaimed(o, rid)))
+          || (o.status == 'pending' && d.status == 'declined')
+          || (o.status == 'accepted' && d.status == 'declined')
+          || (o.status == 'accepted' && d.status == 'active' && lend)
+          || (o.status == 'accepted' && d.status == 'completed' && !lend)
+          || (o.status == 'active' && d.status == 'completed')
+        ))
+        || (borrower && o.status in ['pending', 'accepted'] && d.status == 'cancelled');
+    }
+
+    // The first and last days must be claimed in the same batch that accepts a lending request
+    function daysClaimed(o, rid) {
+      return getAfter(/databases/$(database)/documents/items/$(o.itemId)/days/$(o.startDay)).data.requestId == rid
+        && getAfter(/databases/$(database)/documents/items/$(o.itemId)/days/$(o.endDay)).data.requestId == rid;
+    }
+
+    function validRequestUpdate(d, o, rid) {
+      let keys = changed(d, o);
+      return keys.hasOnly(['status', 'updatedAt', 'lastMessageAt', 'lastMessageBy', 'ownerSeenAt', 'borrowerSeenAt'])
+        && (!keys.hasAny(['status']) || allowedStatusChange(d, o, rid))
+        && (!keys.hasAny(['updatedAt']) || d.updatedAt == request.time)
+        && (!keys.hasAny(['status', 'lastMessageAt']) || d.updatedAt == request.time)
+        && (!keys.hasAny(['lastMessageAt', 'lastMessageBy'])
+            || (d.lastMessageAt == request.time && d.lastMessageBy == request.auth.uid))
+        && (!keys.hasAny(['ownerSeenAt']) || (request.auth.uid == o.ownerId && d.ownerSeenAt == request.time))
+        && (!keys.hasAny(['borrowerSeenAt']) || (request.auth.uid == o.borrowerId && d.borrowerSeenAt == request.time));
+    }
+
+    match /requests/{requestId} {
+      allow read: if signedIn() && isParty(resource.data);
+      allow create: if signedIn()
+        && validNewRequest(request.resource.data,
+                           get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data);
+      allow update: if signedIn() && isParty(resource.data) && validRequestUpdate(request.resource.data, resource.data, requestId);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn() && isParty(get(/databases/$(database)/documents/requests/$(requestId)).data);
+        allow create: if signedIn()
+          && isParty(get(/databases/$(database)/documents/requests/$(requestId)).data)
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && text(request.resource.data.text, 1, 1000)
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
   }
 }
