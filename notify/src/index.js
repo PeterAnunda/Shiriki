@@ -8,7 +8,7 @@ import { EVENTS, buildNotification, decodeFields, fcmMessage, serviceAccountAsse
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
-const WEB_ORIGIN = 'https://shiriki-app-c28a7.web.app';
+const WEB_ORIGIN = 'https://sharewithus.web.app';
 
 // Kept between requests while the worker instance stays warm
 let jwksCache = { keys: null, until: 0 };

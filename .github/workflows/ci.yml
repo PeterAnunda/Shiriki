@@ -163,7 +163,7 @@ jobs:
           npm ci --prefix rules-tests
           rules-tests/node_modules/.bin/firebase deploy --only hosting --project shiriki-app-c28a7 --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
-          echo "::notice::Published to https://shiriki-app-c28a7.web.app"
+          echo "::notice::Published to https://sharewithus.web.app (and https://shiriki-app-c28a7.web.app)"
 
   notify:
     name: Notification worker

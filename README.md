@@ -58,4 +58,6 @@ Keep a private backup of the upload key and its password. Never commit keys or s
 
 ## CI
 
+The web app is at https://sharewithus.web.app (also https://shiriki-app-c28a7.web.app).
+
 Every push runs `.github/workflows/ci.yml`: analyzer, tests, security-rule tests, and release builds for the web and Android. On `main` it also deploys the Firestore rules and indexes, and publishes screenshots of each screen to the `screenshots` branch. The APK and web build are attached to each successful run.

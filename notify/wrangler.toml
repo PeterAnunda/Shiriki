@@ -1,9 +1,11 @@
 name = "shiriki-notify"
 main = "src/index.js"
+workers_dev = true
+preview_urls = false
 compatibility_date = "2026-11-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "shiriki-app-c28a7"
-ALLOWED_ORIGINS = "https://shiriki-app-c28a7.web.app,https://shiriki-app-c28a7.firebaseapp.com,http://localhost"
+ALLOWED_ORIGINS = "https://sharewithus.web.app,https://shiriki-app-c28a7.web.app,https://shiriki-app-c28a7.firebaseapp.com,http://localhost"
 
 # Secret (set from CI): FIREBASE_SERVICE_ACCOUNT, the service-account JSON

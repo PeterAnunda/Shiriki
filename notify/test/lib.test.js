@@ -116,8 +116,8 @@ describe('buildNotification', () => {
 });
 
 test('fcmMessage links to the request on web and Android', () => {
-  const m = fcmMessage('tok', { title: 'T', body: 'B', route: '/requests/r1' }, 'https://shiriki-app-c28a7.web.app');
+  const m = fcmMessage('tok', { title: 'T', body: 'B', route: '/requests/r1' }, 'https://sharewithus.web.app');
   assert.equal(m.message.token, 'tok');
   assert.equal(m.message.data.route, '/requests/r1');
-  assert.equal(m.message.webpush.fcm_options.link, 'https://shiriki-app-c28a7.web.app/#/requests/r1');
+  assert.equal(m.message.webpush.fcm_options.link, 'https://sharewithus.web.app/#/requests/r1');
 });
