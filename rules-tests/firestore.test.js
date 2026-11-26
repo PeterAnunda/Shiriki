@@ -118,7 +118,7 @@ describe('items', () => {
     await assertFails(setDoc(doc(db('amina'), 'items', 'i1'), item('amina', { category: 'cars' })));
   });
 
-  const photo = (n) => `https://res.cloudinary.com/emik9dsy/image/upload/v1/shiriki/items/${n}.jpg`;
+  const photo = (n) => `https://res.cloudinary.com/emlk9dsy/image/upload/v1/shiriki/items/${n}.jpg`;
 
   test('up to four Cloudinary photos are accepted', async () => {
     const urls = [photo(1), photo(2), photo(3), photo(4)];

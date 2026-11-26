@@ -13,12 +13,12 @@ void main() {
     late http.BaseRequest sent;
     final client = MockClient.streaming((request, _) async {
       sent = request;
-      final body = jsonEncode({'secure_url': 'https://res.cloudinary.com/emik9dsy/image/upload/v1/shiriki/a.jpg'});
+      final body = jsonEncode({'secure_url': 'https://res.cloudinary.com/emlk9dsy/image/upload/v1/shiriki/a.jpg'});
       return http.StreamedResponse(Stream.value(utf8.encode(body)), 200);
     });
     final url = await PhotoUploader(client: client).upload(photo);
-    expect(url, 'https://res.cloudinary.com/emik9dsy/image/upload/v1/shiriki/a.jpg');
-    expect(sent.url.toString(), 'https://api.cloudinary.com/v1_1/emik9dsy/image/upload');
+    expect(url, 'https://res.cloudinary.com/emlk9dsy/image/upload/v1/shiriki/a.jpg');
+    expect(sent.url.toString(), 'https://api.cloudinary.com/v1_1/emlk9dsy/image/upload');
     expect((sent as http.MultipartRequest).fields['upload_preset'], 'shiriki_items');
   });
 
@@ -35,8 +35,8 @@ void main() {
 
   test('photoAtWidth adds a resize step to Cloudinary URLs only', () {
     expect(
-      photoAtWidth('https://res.cloudinary.com/emik9dsy/image/upload/v1/shiriki/a.jpg', 600),
-      'https://res.cloudinary.com/emik9dsy/image/upload/c_limit,w_600,f_auto,q_auto/v1/shiriki/a.jpg',
+      photoAtWidth('https://res.cloudinary.com/emlk9dsy/image/upload/v1/shiriki/a.jpg', 600),
+      'https://res.cloudinary.com/emlk9dsy/image/upload/c_limit,w_600,f_auto,q_auto/v1/shiriki/a.jpg',
     );
     expect(photoAtWidth('https://example.com/a.jpg', 600), 'https://example.com/a.jpg');
   });

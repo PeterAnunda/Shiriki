@@ -43,7 +43,7 @@ Sign-in links sent while using the emulators appear in the emulator UI at http:/
 ## Services
 
 - **Firebase** (project `shiriki-app-c28a7`, Spark plan): Authentication (email link, Google) and Firestore.
-- **Cloudinary** (cloud `emik9dsy`): item photos, uploaded through the unsigned preset `shiriki_items`.
+- **Cloudinary** (cloud `emlk9dsy`): item photos, uploaded through the unsigned preset `shiriki_items`.
   Firestore rules only accept photo URLs from this Cloudinary account.
 
 ## Secrets (GitHub Actions)

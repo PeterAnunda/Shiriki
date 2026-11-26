@@ -25,7 +25,7 @@ service cloud.firestore {
     // Photos must be on Shiriki's Cloudinary account (at most four)
     function photo(u) {
       return u is string && u.size() < 300
-        && u.matches('https://res[.]cloudinary[.]com/emik9dsy/image/upload/.+');
+        && u.matches('https://res[.]cloudinary[.]com/emlk9dsy/image/upload/.+');
     }
 
     function photos(l) {

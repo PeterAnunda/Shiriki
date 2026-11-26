@@ -22,7 +22,7 @@ class AppConfig {
   static const webPushKey =
       'BHQyD75kb8xmoRKAqmQQJlnp7KNWO61h3HCZwlT1XTsinnloZpEb6qEYBUIwUI7dtun9LNZdgjMlW22rVcxwCzg';
 
-  static const cloudinaryCloud = 'emik9dsy';
+  static const cloudinaryCloud = 'emlk9dsy';
 
   /// An unsigned upload preset limited to images in the Shiriki folder.
   static const cloudinaryPreset = 'shiriki_items';
