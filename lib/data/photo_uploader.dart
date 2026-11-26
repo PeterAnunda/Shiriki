@@ -49,10 +49,21 @@ class PhotoUploader {
     }
     final url = body is Map<String, dynamic> ? body['secure_url'] : null;
     if (response.statusCode != 200 || url is! String) {
-      throw const PhotoUploadException('The photo was not accepted. Try a different image.');
+      throw PhotoUploadException(describeRejection(body));
     }
     return url;
   }
+}
+
+/// A readable message from Cloudinary's error response, e.g. for a format the preset doesn't allow.
+String describeRejection(Object? body) {
+  final error = body is Map<String, dynamic> ? body['error'] : null;
+  final detail = error is Map<String, dynamic> ? error['message'] : null;
+  if (detail is! String || detail.isEmpty) return 'The photo was not accepted. Try a different image.';
+  if (detail.toLowerCase().contains('format')) {
+    return 'That photo\'s format isn\'t supported yet. Try a JPG or PNG photo instead. ($detail)';
+  }
+  return 'The photo was not accepted: $detail';
 }
 
 /// A resized, compressed version of a Cloudinary photo for display.

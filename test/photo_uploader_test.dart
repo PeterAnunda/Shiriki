@@ -40,4 +40,10 @@ void main() {
     );
     expect(photoAtWidth('https://example.com/a.jpg', 600), 'https://example.com/a.jpg');
   });
+
+  test('rejections explain why', () {
+    expect(describeRejection({'error': {'message': 'Image file format heic not allowed'}}), contains('format'));
+    expect(describeRejection({'error': {'message': 'File size too large'}}), contains('File size too large'));
+    expect(describeRejection(null), 'The photo was not accepted. Try a different image.');
+  });
 }

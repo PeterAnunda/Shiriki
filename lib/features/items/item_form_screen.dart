@@ -72,11 +72,48 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     super.dispose();
   }
 
+  /// Lets the person take a photo with the camera or pick some from their gallery.
   Future<void> _addPhotos() async {
     final room = Validators.maxPhotos - _photoCount;
     if (room <= 0) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(room == 1 ? 'Choose from gallery' : 'Choose from gallery (up to $room)'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final picker = ImagePicker();
     try {
-      final files = await ImagePicker().pickMultiImage(imageQuality: 75, maxWidth: 1600, maxHeight: 1600);
+      final List<XFile> files;
+      if (source == ImageSource.camera) {
+        final shot = await picker.pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice: CameraDevice.rear,
+          imageQuality: 75,
+          maxWidth: 1600,
+          maxHeight: 1600,
+        );
+        files = shot == null ? const [] : [shot];
+      } else {
+        files = await picker.pickMultiImage(imageQuality: 75, maxWidth: 1600, maxHeight: 1600);
+      }
       for (final f in files.take(room)) {
         final bytes = await f.readAsBytes();
         final type = f.mimeType ?? _guessType(f.name);
@@ -87,7 +124,14 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
         showMessage(context, 'Only ${Validators.maxPhotos} photos per item. Extra photos were left out.');
       }
     } catch (_) {
-      if (mounted) showMessage(context, 'Couldn\'t open your photos. Check the app\'s permissions.');
+      if (mounted) {
+        showMessage(
+          context,
+          source == ImageSource.camera
+              ? 'Couldn\'t open the camera. Check that Shiriki is allowed to use it.'
+              : 'Couldn\'t open your photos. Check the app\'s permissions.',
+        );
+      }
     }
   }
 
@@ -95,6 +139,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     final n = name.toLowerCase();
     if (n.endsWith('.png')) return 'image/png';
     if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.heic') || n.endsWith('.heif')) return 'image/heic';
     return 'image/jpeg';
   }
 
