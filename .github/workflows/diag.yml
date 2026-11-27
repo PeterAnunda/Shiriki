@@ -3,23 +3,34 @@ on:
   push:
     branches: [stage-diag]
 jobs:
-  cloudinary:
+  firestore:
     runs-on: ubuntu-latest
     steps:
-      - name: Upload test images the way the app does
+      - name: What has reached the database (titles and counts only)
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          python3 -c "
-          import struct, zlib
-          def png(w,h):
-              raw=b''.join(b'\x00'+b'\x28\x5a\x46'*w for _ in range(h))
-              c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-              return b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b'')
-          open('t.png','wb').write(png(64,64))
-          "
-          for name in t.png photo; do
-            cp t.png "$name" 2>/dev/null || true
-            echo "== file named '$name' =="
-            curl -s -X POST "https://api.cloudinary.com/v1_1/emlk9dsy/image/upload" \
-              -F upload_preset=shiriki_items -F "file=@$name;type=application/octet-stream" \
-              | python3 -c "import sys,json; d=json.load(sys.stdin); print({k: d.get(k) for k in ('secure_url','format','bytes','error')})"
-          done
+          printf '%s' "$SERVICE_ACCOUNT" > sa.json
+          pip install -q google-auth requests
+          python3 - <<'PY'
+          import json, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          creds = service_account.Credentials.from_service_account_file('sa.json', scopes=['https://www.googleapis.com/auth/datastore'])
+          creds.refresh(Request())
+          base = 'https://firestore.googleapis.com/v1/projects/shiriki-app-c28a7/databases/(default)/documents'
+          h = {'Authorization': f'Bearer {creds.token}'}
+          for col in ('users', 'items', 'requests', 'reports'):
+              r = requests.get(f'{base}/{col}?pageSize=50', headers=h)
+              docs = r.json().get('documents', []) if r.ok else []
+              print(f'{col}: {len(docs)} (HTTP {r.status_code})')
+              if col == 'items':
+                  for d in docs:
+                      f = d['fields']
+                      print('  -', f.get('title', {}).get('stringValue'), '| photos:',
+                            len(f.get('photoUrls', {}).get('arrayValue', {}).get('values', [])),
+                            '| created:', d.get('createTime'))
+          dbs = requests.get('https://firestore.googleapis.com/v1/projects/shiriki-app-c28a7/databases', headers=h)
+          print('databases:', [ (x['name'].split('/')[-1], x.get('locationId')) for x in dbs.json().get('databases', [])] if dbs.ok else dbs.status_code)
+          PY
+          rm -f sa.json
