@@ -50,6 +50,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
   late List<String> _keptUrls;
   final List<PickedPhoto> _newPhotos = [];
   bool _saving = false;
+  String? _step;
 
   bool get _editing => widget.existing != null;
   int get _photoCount => _keptUrls.length + _newPhotos.length;
@@ -158,19 +159,41 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
     try {
       final existing = widget.existing;
       if (existing == null) {
-        final id = await repo.create(owner: profile, draft: draft, photos: _newPhotos);
+        final id = await repo.create(
+          owner: profile,
+          draft: draft,
+          photos: _newPhotos,
+          onProgress: (step) {
+            if (mounted) setState(() => _step = step);
+          },
+        );
         if (!mounted) return;
         showMessage(context, 'Posted. Neighbours can see it now.');
         context.pushReplacement('/items/$id');
       } else {
-        await repo.update(item: existing, draft: draft, keptUrls: _keptUrls, newPhotos: _newPhotos);
+        await repo.update(
+          item: existing,
+          draft: draft,
+          keptUrls: _keptUrls,
+          newPhotos: _newPhotos,
+          onProgress: (step) {
+            if (mounted) setState(() => _step = step);
+          },
+        );
         if (!mounted) return;
         showMessage(context, 'Changes saved');
         context.pop();
       }
+    } on SaveTimeoutException catch (e) {
+      if (!mounted) return;
+      showMessage(context, e.toString());
+      context.pop();
     } catch (e) {
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+          _step = null;
+        });
         showMessage(context, friendlyError(e));
       }
     }
@@ -247,7 +270,7 @@ class _ItemFormState extends ConsumerState<_ItemForm> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? (_editing ? 'Saving…' : 'Posting…') : (_editing ? 'Save changes' : 'Post item')),
+                child: Text(_saving ? (_step ?? 'Saving…') : (_editing ? 'Save changes' : 'Post item')),
               ),
             ],
           ),

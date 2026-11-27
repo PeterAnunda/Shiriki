@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/geo.dart';
@@ -17,6 +19,15 @@ class ItemDraft {
   final String description;
   final ItemCategory category;
   final ItemMode mode;
+}
+
+/// Shown on the post button while saving: "Uploading photo 1 of 2…", then "Saving…".
+typedef ProgressCallback = void Function(String step);
+
+class SaveTimeoutException implements Exception {
+  const SaveTimeoutException();
+  @override
+  String toString() => 'Your connection is slow, so this is still saving. It will appear once it reaches Shiriki.';
 }
 
 class ItemRepository {
@@ -79,9 +90,10 @@ class ItemRepository {
     required Profile owner,
     required ItemDraft draft,
     required List<PickedPhoto> photos,
+    ProgressCallback? onProgress,
   }) async {
     final ref = _items.doc();
-    final urls = await _upload(photos);
+    final urls = await _upload(photos, onProgress);
     final item = Item(
       id: ref.id,
       ownerId: owner.uid,
@@ -97,11 +109,12 @@ class ItemRepository {
       areaName: owner.areaName,
       status: ItemStatus.available,
     );
-    await ref.set({
+    onProgress?.call('Saving…');
+    await _withTimeout(ref.set({
       ...item.toMap(),
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    }));
     return ref.id;
   }
 
@@ -111,8 +124,9 @@ class ItemRepository {
     required ItemDraft draft,
     required List<String> keptUrls,
     required List<PickedPhoto> newPhotos,
+    ProgressCallback? onProgress,
   }) async {
-    final added = await _upload(newPhotos);
+    final added = await _upload(newPhotos, onProgress);
     final updated = item.copyWith(
       title: draft.title.trim(),
       description: draft.description.trim(),
@@ -120,7 +134,8 @@ class ItemRepository {
       mode: draft.mode,
       photoUrls: [...keptUrls, ...added],
     );
-    await _items.doc(item.id).update({...updated.toMap(), 'updatedAt': FieldValue.serverTimestamp()});
+    onProgress?.call('Saving…');
+    await _withTimeout(_items.doc(item.id).update({...updated.toMap(), 'updatedAt': FieldValue.serverTimestamp()}));
   }
 
   Future<void> setStatus(Item item, ItemStatus status) => _items
@@ -130,11 +145,19 @@ class ItemRepository {
   // Photos stay on Cloudinary: deleting them needs a signed request, which the app can't make
   Future<void> delete(Item item) => _items.doc(item.id).delete();
 
-  Future<List<String>> _upload(List<PickedPhoto> photos) async {
+  Future<List<String>> _upload(List<PickedPhoto> photos, ProgressCallback? onProgress) async {
     final urls = <String>[];
-    for (final p in photos) {
-      urls.add(await _photos.upload(p));
+    for (var i = 0; i < photos.length; i++) {
+      onProgress?.call(photos.length == 1 ? 'Uploading photo…' : 'Uploading photo ${i + 1} of ${photos.length}…');
+      urls.add(await _photos.upload(photos[i]));
     }
     return urls;
   }
+
+  /// Firestore keeps a write and sends it when the connection allows, so a slow write isn't lost;
+  /// after a while, stop waiting and tell the person instead of spinning forever.
+  Future<void> _withTimeout(Future<void> write) => write.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => throw const SaveTimeoutException(),
+      );
 }

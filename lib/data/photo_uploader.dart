@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -26,6 +27,7 @@ class PhotoUploader {
 
   final http.Client _client;
   static const maxBytes = 5 * 1024 * 1024;
+  static const uploadTimeout = Duration(seconds: 90);
 
   Future<String> upload(PickedPhoto photo) async {
     if (photo.bytes.length >= maxBytes) {
@@ -37,7 +39,11 @@ class PhotoUploader {
       ..files.add(http.MultipartFile.fromBytes('file', photo.bytes, filename: 'photo'));
     final http.Response response;
     try {
-      response = await http.Response.fromStream(await _client.send(request));
+      // The limit covers sending the photo as well as waiting for the reply
+      response = await (() async => http.Response.fromStream(await _client.send(request)))().timeout(uploadTimeout);
+    } on TimeoutException {
+      throw const PhotoUploadException(
+          'Uploading the photo took too long. Check your connection, or try again with fewer photos.');
     } catch (_) {
       throw const PhotoUploadException('Couldn\'t upload the photo. Check your connection and try again.');
     }
